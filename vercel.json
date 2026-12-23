@@ -1,0 +1,7 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/((?!api/|assets/|studio/|studio-legacy\\.html|ral-colors\\.js|cad-studio\\.js|mou-logo\\..*|apple-touch-icon\\.png|manifest\\.json|icon-192\\.png|icon-512\\.png).*)", "destination": "/index.html" }
+  ]
+}

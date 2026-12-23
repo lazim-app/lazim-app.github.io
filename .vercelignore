@@ -1,0 +1,6 @@
+.env*
+.gitignore
+.claude
+logo-calisma
+node_modules
+/sync.js

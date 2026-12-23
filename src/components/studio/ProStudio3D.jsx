@@ -1,0 +1,1958 @@
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  Search, Plus, RotateCw, Copy, Trash2, Undo2, Camera, ShoppingCart,
+  Sun, Sunrise, Sunset, Moon, Box, Grid, RefreshCw, FileCheck2, Power, DoorOpen,
+  Lightbulb, Tv, Blinds, X, Palette, ChevronDown, ChevronRight,
+  Save, FolderOpen, ListChecks, Move3d,
+} from 'lucide-react';
+import {
+  STUDIO_CATEGORIES, MODEL_CATALOG, RAL_SWATCHES, WALL_FINISHES,
+  FLOOR_FINISHES, CEILING_TYPES, ROOM_PRESETS,
+} from './studioCatalog';
+import {
+  buildArchitecturalRoom, updateRoomCutaway, buildFurnitureMesh, applyItemInteractiveState,
+  stepStudioAnimations, tryUpgradeWithRealGlb, applyPbrColorAndSurface,
+} from './studioPbrEngine';
+import { RAL_CLASSIC_213, searchRalColors } from '../../data/ralPalette';
+import RalPaletteModal from './RalPaletteModal';
+import { addToCart } from '../../services/marketService';
+import { useAuth } from '../../context/AuthContext';
+import { listSavedDesigns, saveStudioDesign, deleteStudioDesign, readLocalDesigns } from '../../services/studioDesignsService';
+
+let uidSeq = 1;
+const nextId = () => `it-${Date.now()}-${uidSeq++}`;
+
+const LIGHT_MODES = {
+  morning: {
+    bg: '#DCE1E6',
+    exposure: 1.07,
+    envInt: 0.68,
+    sunPos: [-7.4, 3.8, 2.8],
+    sunInt: 2.65,
+    sunCol: '#FFE7C2',
+    hemiSky: '#F0F7FF',
+    hemiGnd: '#CFC8BC',
+    hemiInt: 0.84,
+    fillCol: '#DCEBFF',
+    fillInt: 0.45,
+    lampMult: 0.14,
+    label: 'Sabah',
+  },
+  day: {
+    bg: '#D7D1C6',
+    exposure: 1.1,
+    envInt: 0.78,
+    sunPos: [-3.2, 9.2, 3.4],
+    sunInt: 2.95,
+    sunCol: '#FFFFFF',
+    hemiSky: '#FFFFFF',
+    hemiGnd: '#D5CDC0',
+    hemiInt: 0.94,
+    fillCol: '#EDF4FF',
+    fillInt: 0.56,
+    lampMult: 0.08,
+    label: 'Öğle',
+  },
+  sunset: {
+    bg: '#BFA288',
+    exposure: 1.02,
+    envInt: 0.4,
+    sunPos: [-9.2, 1.8, 0.8],
+    sunInt: 3.85,
+    sunCol: '#FF8C3B',
+    hemiSky: '#FFBE7B',
+    hemiGnd: '#4A3428',
+    hemiInt: 0.46,
+    fillCol: '#FFAE66',
+    fillInt: 0.24,
+    lampMult: 0.95,
+    label: 'Altın Saat',
+  },
+  night: {
+    bg: '#0B0E17',
+    exposure: 0.95,
+    envInt: 0.07,
+    sunPos: [-4.2, 6.2, 3.2],
+    sunInt: 0.14,
+    sunCol: '#4C6CA8',
+    hemiSky: '#131B2E',
+    hemiGnd: '#0A0C12',
+    hemiInt: 0.14,
+    fillCol: '#243252',
+    fillInt: 0.04,
+    lampMult: 2.35,
+    label: 'Akşam',
+  },
+};
+
+const CEILING_COLORS = [
+  { name: 'Saf Beyaz', hex: '#F7F5F0' },
+  { name: 'Krem Beyaz', hex: '#EFECE3' },
+  { name: 'Açık Gri', hex: '#DCE0E3' },
+  { name: 'Sıcak Bej', hex: '#E6DBC5' },
+  { name: 'Antrasit', hex: '#383E42' },
+];
+
+const FABRIC_TYPES = [
+  { id: 'velvet', label: 'Kadife' },
+  { id: 'linen', label: 'Keten' },
+  { id: 'boucle', label: 'Bukle' },
+  { id: 'leather', label: 'Deri' },
+];
+
+const SURFACE_FINISHES = [
+  { id: 'matte', label: 'Mat' },
+  { id: 'satin', label: 'Saten' },
+  { id: 'glossy', label: 'Parlak' },
+];
+
+const INSPECTOR_TABS = [
+  { id: 'room', label: 'Oda' },
+  { id: 'wall', label: 'Duvar' },
+  { id: 'floor', label: 'Zemin' },
+  { id: 'ceiling', label: 'Tavan' },
+  { id: 'item', label: 'Eşya' },
+];
+
+const LAMP_TYPES = new Set(['chandelier', 'pendantTriple', 'floorLamp', 'tableLamp', 'wallSconce', 'spot_light', 'led_strip', 'fireplace']);
+const OPENABLE_TYPES = new Set(['wardrobe', 'kitchenCabinet', 'bathVanity', 'curtain', 'dresser', 'shoeCabinet', 'fridge']);
+const SEATING_TYPES = new Set([
+  'sofa', 'lsofa', 'armchair', 'pouf', 'officeChair', 'diningChair', 'barStool',
+  'single_armchair', 'sofa_2', 'sofa_4', 'u_sofa', 'corner_sofa', 'modular_sofa', 'chester_sofa',
+  'rocking_chair', 'relax_chair', 'tv_recliner', 'bench', 'lounger',
+  'kanepe', 'cekyat', 'sofa_bed', 'loveseat_2', 'sofa_3_classic', 'daily_bed', 'daybed', 'divan',
+  'arm_chair_dining', 'armless_chair', 'study_chair', 'exec_chair',
+  'bed', 'singleBed', 'bed_base', 'headboard', 'rug', 'curtain', 'floor_cushion',
+]);
+
+function makePresetItems(presetName) {
+  const p = ROOM_PRESETS[presetName] || ROOM_PRESETS.Salon;
+  return (p.items || []).map((it) => {
+    const meta = MODEL_CATALOG.find(m => m.type === it.type) || MODEL_CATALOG[0];
+    return {
+      id: nextId(),
+      type: it.type,
+      name: meta.name,
+      price: meta.price,
+      x: it.x,
+      z: it.z,
+      rot: it.rot || 0,
+      scale: 1,
+      color: it.color || meta.defaultColor,
+      fabricType: 'linen',
+      isOpen: false,
+      isOn: true,
+      lightLevel: 1,
+    };
+  });
+}
+
+export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const mountRef = useRef(null);
+  const sceneRef = useRef(null);
+  const cameraRef = useRef(null);
+  const rendererRef = useRef(null);
+  const controlsRef = useRef(null);
+  const sunRef = useRef(null);
+  const hemiRef = useRef(null);
+  const fillRef = useRef(null);
+  const roomGroupRef = useRef(null);
+  const itemsGroupRef = useRef(null);
+  const ringRef = useRef(null);
+  const meshMapRef = useRef(new Map());
+  const dragStateRef = useRef(null);
+  const activeUntilRef = useRef(0);
+  const bumpRender = useCallback((ms = 1400) => {
+    activeUntilRef.current = Math.max(activeUntilRef.current, performance.now() + ms);
+  }, []);
+
+  const startPreset = ROOM_PRESETS[initialRoom] ? initialRoom : 'Salon';
+  const [roomName, setRoomName] = useState(startPreset);
+  const [roomCfg, setRoomCfg] = useState(() => {
+    const p = ROOM_PRESETS[startPreset];
+    return {
+      width: p.width,
+      depth: p.depth,
+      height: p.height,
+      wallHex: p.wallHex,
+      wallLabel: p.wallLabel,
+      wallFinish: p.wallFinish,
+      floorFinish: p.floorFinish,
+      floorHex: '',
+      floorColorLabel: 'Doğal Doku',
+      ceilingType: p.ceilingType,
+      ceilingHex: '#F7F5F0',
+      ceilingLabel: 'RAL 9010 · Saf Beyaz',
+      ceilingLight: 1.0,
+    };
+  });
+  const [archState, setArchState] = useState({
+    doorOpen: false,
+    windowOpen: false,
+    curtainClosed: false,
+    curtainHex: '#EFEAE0',
+  });
+  const [items, setItems] = useState(() => makePresetItems(startPreset));
+  const [history, setHistory] = useState([]);
+  const [selectedId, setSelectedId] = useState(null); // item id or 'arch:door' | 'arch:window' | 'arch:curtain'
+  const [selectedSurface, setSelectedSurface] = useState(null); // 'wall' | 'floor' | 'ceiling' | null
+  const [rightTab, setRightTab] = useState('wall'); // 'room' | 'wall' | 'floor' | 'ceiling' | 'item'
+  const surfacePulseRef = useRef({ surface: null, until: 0 });
+  const [ralSearch, setRalSearch] = useState('');
+  const [ralModalTarget, setRalModalTarget] = useState(null); // null | 'wall' | 'floor' | 'ceiling' | 'item' | 'curtain'
+  const [viewMode, setViewMode] = useState('3d');
+  const [lightMode, setLightMode] = useState('day');
+  const [sceneReadyTick, setSceneReadyTick] = useState(0);
+  const [openCats, setOpenCats] = useState({ seating: true });
+  const [subCatFilter, setSubCatFilter] = useState({});
+  const [searchQ, setSearchQ] = useState('');
+  const [showGrid, setShowGrid] = useState(false);
+  const [mobileOrbit, setMobileOrbit] = useState(false);
+  const [savedDesigns, setSavedDesigns] = useState(() => readLocalDesigns());
+  const [designsModalOpen, setDesignsModalOpen] = useState(false);
+  const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [summaryChecked, setSummaryChecked] = useState({});
+  const [designTitle, setDesignTitle] = useState('');
+  const [savePromptOpen, setSavePromptOpen] = useState(false);
+  const [savingDesign, setSavingDesign] = useState(false);
+
+  useEffect(() => {
+    listSavedDesigns(user).then((res) => {
+      if (res?.data) setSavedDesigns(res.data);
+    }).catch(() => {});
+  }, [user]);
+
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const roomCfgRef = useRef(roomCfg);
+  roomCfgRef.current = roomCfg;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
+  const lightModeRef = useRef(lightMode);
+  lightModeRef.current = lightMode;
+
+  const isArchSelected = Boolean(selectedId && String(selectedId).startsWith('arch:'));
+  const selectedItem = useMemo(() => (isArchSelected ? null : items.find(i => i.id === selectedId) || null), [items, selectedId, isArchSelected]);
+  const selectedMeta = useMemo(() => selectedItem ? MODEL_CATALOG.find(m => m.type === selectedItem.type) : null, [selectedItem]);
+
+  const groupedCatalog = useMemo(() => {
+    const q = searchQ.trim().toLocaleLowerCase('tr-TR');
+    return STUDIO_CATEGORIES.map((cat) => {
+      const allInCat = MODEL_CATALOG.filter((m) => m.category === cat.id);
+      const subcategories = Array.from(new Set(allInCat.map((m) => m.subcategory).filter(Boolean)));
+      const activeSub = !q ? (subCatFilter[cat.id] || '') : '';
+      const catItems = allInCat.filter((m) => {
+        if (activeSub && m.subcategory !== activeSub) return false;
+        if (q && !`${m.name} ${m.desc} ${m.subcategory || ''} ${cat.label}`.toLocaleLowerCase('tr-TR').includes(q)) return false;
+        return true;
+      });
+      return { ...cat, items: catItems, totalCount: allInCat.length, subcategories, activeSub };
+    }).filter((g) => (!q || g.items.length > 0));
+  }, [searchQ, subCatFilter]);
+
+  const filteredRals = useMemo(() => {
+    const q = ralSearch.trim();
+    if (!q) return RAL_SWATCHES;
+    return searchRalColors(q, 'all').slice(0, 21).map((c) => ({ code: c.ral, name: c.name, hex: c.hex }));
+  }, [ralSearch]);
+
+  const areaM2 = +(roomCfg.width * roomCfg.depth).toFixed(1);
+  const totalFurnitureCost = useMemo(() => items.reduce((s, it) => s + (Number(it.price) || 0), 0), [items]);
+  const totalEstCost = Math.round(totalFurnitureCost + areaM2 * 1650);
+
+  const pushHistory = useCallback((prevItems) => {
+    setHistory(h => [...h.slice(-19), prevItems]);
+  }, []);
+
+  const selectTarget = useCallback((id) => {
+    setSelectedId(id);
+    setSelectedSurface(null);
+    if (id) setRightTab('item');
+  }, []);
+
+  const applyPreset = (name) => {
+    const p = ROOM_PRESETS[name];
+    if (!p) return;
+    pushHistory(itemsRef.current);
+    setRoomName(name);
+    setRoomCfg({
+      width: p.width,
+      depth: p.depth,
+      height: p.height,
+      wallHex: p.wallHex,
+      wallLabel: p.wallLabel,
+      wallFinish: p.wallFinish,
+      floorFinish: p.floorFinish,
+      floorHex: '',
+      floorColorLabel: 'Doğal Doku',
+      ceilingType: p.ceilingType,
+      ceilingHex: '#F7F5F0',
+      ceilingLabel: 'RAL 9010 · Saf Beyaz',
+      ceilingLight: 1.0,
+    });
+    setItems(makePresetItems(name));
+    setSelectedId(null);
+  };
+
+  const addModelAt = useCallback((type, x = 0, z = 0) => {
+    const meta = MODEL_CATALOG.find(m => m.type === type);
+    if (!meta) return;
+    const cfg = roomCfgRef.current;
+    const cx = Math.max(-cfg.width / 2 + 0.45, Math.min(cfg.width / 2 - 0.45, x));
+    const cz = Math.max(-cfg.depth / 2 + 0.45, Math.min(cfg.depth / 2 - 0.45, z));
+    const newItem = {
+      id: nextId(),
+      type: meta.type,
+      name: meta.name,
+      price: meta.price,
+      x: +cx.toFixed(2),
+      z: +cz.toFixed(2),
+      rot: 0,
+      scale: 1,
+      color: meta.defaultColor,
+      fabricType: 'linen',
+      isOpen: false,
+      isOn: true,
+      lightLevel: 1,
+    };
+    pushHistory(itemsRef.current);
+    setItems(prev => [...prev, newItem]);
+    selectTarget(newItem.id);
+    onToast?.(`"${meta.name}" odaya eklendi. Sürükleyip taşıyabilirsin.`, false);
+  }, [pushHistory, selectTarget, onToast]);
+
+  const updateSelected = useCallback((patch) => {
+    const id = selectedIdRef.current;
+    if (!id || String(id).startsWith('arch:')) return;
+    setItems(prev => prev.map(it => (it.id === id ? { ...it, ...patch } : it)));
+  }, []);
+
+  const duplicateSelected = useCallback(() => {
+    const it = itemsRef.current.find(x => x.id === selectedIdRef.current);
+    if (!it) return;
+    pushHistory(itemsRef.current);
+    const copy = { ...it, id: nextId(), x: +(it.x + 0.45).toFixed(2), z: +(it.z + 0.35).toFixed(2) };
+    setItems(prev => [...prev, copy]);
+    selectTarget(copy.id);
+  }, [pushHistory, selectTarget]);
+
+  const deleteSelected = useCallback(() => {
+    const id = selectedIdRef.current;
+    if (!id || String(id).startsWith('arch:')) return;
+    pushHistory(itemsRef.current);
+    setItems(prev => prev.filter(x => x.id !== id));
+    setSelectedId(null);
+    setRightTab('room');
+  }, [pushHistory]);
+
+  const undo = useCallback(() => {
+    setHistory((h) => {
+      if (!h.length) return h;
+      const last = h[h.length - 1];
+      setItems(last);
+      setSelectedId(null);
+      return h.slice(0, -1);
+    });
+  }, []);
+
+  const resetCamera = useCallback((mode = viewMode) => {
+    const cam = cameraRef.current;
+    const ctl = controlsRef.current;
+    if (!cam || !ctl) return;
+    if (mode === '2d') {
+      cam.position.set(0, 9.6, 0.01);
+      ctl.target.set(0, 0, 0);
+      ctl.enableRotate = false;
+    } else {
+      // Geniş, aydınlık ve anlaşılır mimari iç mekân perspektifi
+      cam.position.set(5.4, 3.55, 5.75);
+      ctl.target.set(-0.15, 0.9, -0.2);
+      ctl.enableRotate = true;
+    }
+    ctl.update();
+  }, [viewMode]);
+
+  // Initialize Three.js WebGL Stage
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const isMobileInit = typeof window !== 'undefined' && window.innerWidth <= 960;
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobileInit, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileInit ? 1.35 : 1.75));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = LIGHT_MODES.day.exposure;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(LIGHT_MODES.day.bg);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environmentIntensity = LIGHT_MODES.day.envInt;
+    sceneRef.current = scene;
+    // İlk açılıştaki donmayı önlemek için ağır PMREM çevre haritasını sahne çizildikten sonra üret
+    const pmremTimer = setTimeout(() => {
+      try {
+        if (!sceneRef.current) return;
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        bumpRender(800);
+      } catch {}
+    }, 140);
+
+    const camera = new THREE.PerspectiveCamera(38, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.1, 60);
+    camera.position.set(5.4, 3.55, 5.75);
+    cameraRef.current = camera;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 14.5;
+    controls.target.set(-0.15, 0.9, -0.2);
+    controls.update();
+    controls.addEventListener('change', () => bumpRender(900));
+    controlsRef.current = controls;
+
+    const hemi = new THREE.HemisphereLight(LIGHT_MODES.day.hemiSky, LIGHT_MODES.day.hemiGnd, LIGHT_MODES.day.hemiInt);
+    scene.add(hemi);
+    hemiRef.current = hemi;
+
+    const sun = new THREE.DirectionalLight(LIGHT_MODES.day.sunCol, LIGHT_MODES.day.sunInt);
+    sun.position.set(...LIGHT_MODES.day.sunPos);
+    sun.castShadow = true;
+    const smSize = isMobileInit ? 1024 : 1536;
+    sun.shadow.mapSize.set(smSize, smSize);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 24;
+    sun.shadow.camera.left = -6.2;
+    sun.shadow.camera.right = 6.2;
+    sun.shadow.camera.top = 6.2;
+    sun.shadow.camera.bottom = -6.2;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+    sunRef.current = sun;
+
+    const fill = new THREE.DirectionalLight(LIGHT_MODES.day.fillCol, LIGHT_MODES.day.fillInt);
+    fill.position.set(5, 4, -3);
+    scene.add(fill);
+    fillRef.current = fill;
+
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+    roomGroupRef.current = roomGroup;
+
+    const itemsGroup = new THREE.Group();
+    scene.add(itemsGroup);
+    itemsGroupRef.current = itemsGroup;
+    meshMapRef.current.clear();
+    setSceneReadyTick(t => t + 1);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.86, 0.96, 64),
+      new THREE.MeshBasicMaterial({ color: '#D5B081', transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.015;
+    ring.visible = false;
+    scene.add(ring);
+    ringRef.current = ring;
+
+    // Raycasting: Pick furniture OR interactive room elements (door, window, curtain)
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    const getPointerNDC = (ev) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const pickTarget = (ev) => {
+      getPointerNDC(ev);
+      raycaster.setFromCamera(pointer, camera);
+      const targets = [...itemsGroup.children, ...roomGroup.children];
+      const hits = raycaster.intersectObjects(targets, true);
+      for (const h of hits) {
+        // Gizli kesitli duvarlara tıklamayı yok say
+        let vis = true;
+        let p = h.object;
+        while (p) {
+          if (p.visible === false) { vis = false; break; }
+          p = p.parent;
+        }
+        if (!vis) continue;
+        let cur = h.object;
+        while (cur) {
+          if (cur.userData?.itemId) return { kind: 'item', id: cur.userData.itemId };
+          if (cur.userData?.surfaceType) return { kind: 'surface', surface: cur.userData.surfaceType };
+          cur = cur.parent;
+        }
+      }
+      return null;
+    };
+
+    const hitFloor = (ev) => {
+      getPointerNDC(ev);
+      raycaster.setFromCamera(pointer, camera);
+      const out = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(floorPlane, out) ? out : null;
+    };
+
+    const onPointerDown = (ev) => {
+      if (ev.button !== 0) return;
+      const hit = pickTarget(ev);
+      if (hit?.kind === 'item') {
+        selectTarget(hit.id);
+        if (!String(hit.id).startsWith('arch:')) {
+          const mesh = meshMapRef.current.get(hit.id);
+          const pt = hitFloor(ev);
+          if (mesh && pt) {
+            controls.enabled = false;
+            dragStateRef.current = {
+              id: hit.id,
+              startX: mesh.position.x,
+              startZ: mesh.position.z,
+              startPtX: pt.x,
+              startPtZ: pt.z,
+              targetX: mesh.position.x,
+              targetZ: mesh.position.z,
+              nx: +mesh.position.x.toFixed(2),
+              nz: +mesh.position.z.toFixed(2),
+              moved: false,
+              snapshot: itemsRef.current,
+            };
+          }
+        }
+      } else if (hit?.kind === 'surface') {
+        setSelectedId(null);
+        setSelectedSurface(hit.surface);
+        setRightTab(hit.surface);
+        surfacePulseRef.current = { surface: hit.surface, until: performance.now() + 1400 };
+      } else {
+        setSelectedId(null);
+        setSelectedSurface(null);
+      }
+    };
+
+    const onPointerMove = (ev) => {
+      const dr = dragStateRef.current;
+      if (!dr) return;
+      const pt = hitFloor(ev);
+      const mesh = meshMapRef.current.get(dr.id);
+      if (!pt || !mesh) return;
+      const cfg = roomCfgRef.current;
+      // Kontrollü, dengeli taşıma hızı (0.76 hassasiyet + animasyon yumuşatma)
+      const dx = (pt.x - dr.startPtX) * 0.76;
+      const dz = (pt.z - dr.startPtZ) * 0.76;
+      const nx = Math.max(-cfg.width / 2 + 0.35, Math.min(cfg.width / 2 - 0.35, dr.startX + dx));
+      const nz = Math.max(-cfg.depth / 2 + 0.35, Math.min(cfg.depth / 2 - 0.35, dr.startZ + dz));
+      dr.targetX = nx;
+      dr.targetZ = nz;
+      dr.moved = true;
+      dr.nx = +nx.toFixed(2);
+      dr.nz = +nz.toFixed(2);
+    };
+
+    const onPointerUp = () => {
+      const dr = dragStateRef.current;
+      if (!dr) return;
+      controls.enabled = true;
+      if (dr.moved) {
+        const mesh = meshMapRef.current.get(dr.id);
+        if (mesh) {
+          mesh.position.x = dr.nx;
+          mesh.position.z = dr.nz;
+        }
+        pushHistory(dr.snapshot);
+        setItems(prev => prev.map(it => (it.id === dr.id ? { ...it, x: dr.nx, z: dr.nz } : it)));
+      }
+      dragStateRef.current = null;
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    const resize = () => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+
+    let rafId = 0;
+    let lastDraw = 0;
+    bumpRender(2200);
+    const animate = (ts = 0) => {
+      rafId = requestAnimationFrame(animate);
+      const isBusy = Boolean(dragStateRef.current) || Boolean(surfacePulseRef.current.surface) || ts < activeUntilRef.current;
+      // Boşta ~12 FPS, etkileşim/animasyonda tam 60 FPS (mobil pil ve kaydırma akıcılığı)
+      if (!isBusy && ts - lastDraw < 85) return;
+      lastDraw = ts;
+      stepStudioAnimations(itemsGroup);
+      // Yumuşak ağırlıklı eşya sürükleme interpolasyonu
+      const dr = dragStateRef.current;
+      if (dr && dr.moved) {
+        const mesh = meshMapRef.current.get(dr.id);
+        if (mesh) {
+          mesh.position.x += (dr.targetX - mesh.position.x) * 0.22;
+          mesh.position.z += (dr.targetZ - mesh.position.z) * 0.22;
+          if (ringRef.current) {
+            ringRef.current.position.x = mesh.position.x;
+            ringRef.current.position.z = mesh.position.z;
+          }
+        }
+      }
+      // Tıklanan duvar/zemin/tavan üzerinde kısa altın vurgu parıltısı
+      const pulse = surfacePulseRef.current;
+      if (pulse.surface && roomGroup.children[0]) {
+        const now = performance.now();
+        const rem = Math.max(0, (pulse.until - now) / 1400);
+        const glow = rem > 0 ? Math.sin(rem * Math.PI) * 0.16 : 0;
+        roomGroup.children[0].traverse((ch) => {
+          if (ch.isMesh && ch.userData?.surfaceType === pulse.surface && ch.material && 'emissive' in ch.material && !ch.material.userData?.isLed) {
+            if (glow > 0.002) {
+              ch.material.emissive.set('#D5B081');
+              ch.material.emissiveIntensity = glow;
+            } else {
+              ch.material.emissive.set('#000000');
+              ch.material.emissiveIntensity = 0;
+            }
+          }
+        });
+        if (rem <= 0) pulse.surface = null;
+      }
+      updateRoomCutaway(roomGroup, camera, viewModeRef.current === '2d');
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(pmremTimer);
+      ro.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      pmrem.dispose();
+      controls.dispose();
+      renderer.dispose();
+    };
+  }, [pushHistory, selectTarget, bumpRender]);
+
+  // Rebuild architectural room shell whenever roomCfg, archState, lightMode or showGrid changes
+  useEffect(() => {
+    const rg = roomGroupRef.current;
+    if (!rg) return;
+    while (rg.children.length) rg.remove(rg.children[0]);
+    rg.add(buildArchitecturalRoom({ ...roomCfg, archState, lightMode, showGrid }));
+    if (cameraRef.current) updateRoomCutaway(rg, cameraRef.current, viewModeRef.current === '2d');
+    bumpRender(1500);
+  }, [roomCfg, archState, lightMode, showGrid, bumpRender]);
+
+  // Keep furniture clamped inside walls when room dimensions shrink
+  useEffect(() => {
+    const maxX = Math.max(0.4, roomCfg.width / 2 - 0.35);
+    const maxZ = Math.max(0.4, roomCfg.depth / 2 - 0.35);
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((it) => {
+        const nx = Math.max(-maxX, Math.min(maxX, it.x));
+        const nz = Math.max(-maxZ, Math.min(maxZ, it.z));
+        if (nx !== it.x || nz !== it.z) {
+          changed = true;
+          return { ...it, x: +nx.toFixed(2), z: +nz.toFixed(2) };
+        }
+        return it;
+      });
+      return changed ? next : prev;
+    });
+  }, [roomCfg.width, roomCfg.depth]);
+
+  // Update realistic lighting mode (sun angle, shadow direction, sky, hemisphere & lamp glow)
+  useEffect(() => {
+    const m = LIGHT_MODES[lightMode] || LIGHT_MODES.day;
+    const curtainFactor = lightMode === 'night' ? 1.0 : (archState.curtainClosed ? 0.58 : (archState.windowOpen ? 1.15 : 1.0));
+    if (sceneRef.current) {
+      sceneRef.current.background = new THREE.Color(m.bg);
+      sceneRef.current.environmentIntensity = m.envInt * curtainFactor;
+    }
+    if (rendererRef.current) rendererRef.current.toneMappingExposure = m.exposure;
+    if (sunRef.current) {
+      sunRef.current.position.set(...m.sunPos);
+      sunRef.current.intensity = m.sunInt * curtainFactor;
+      sunRef.current.color.set(m.sunCol);
+    }
+    if (hemiRef.current) {
+      hemiRef.current.color.set(m.hemiSky);
+      hemiRef.current.groundColor.set(m.hemiGnd);
+      hemiRef.current.intensity = m.hemiInt * (lightMode === 'night' ? 1.0 : (archState.curtainClosed ? 0.78 : 1.0));
+    }
+    if (fillRef.current) {
+      fillRef.current.color.set(m.fillCol);
+      fillRef.current.intensity = m.fillInt;
+    }
+    // Re-apply indoor lamp intensities when switching Day / Golden Hour / Night
+    itemsRef.current.forEach((it) => {
+      const obj = meshMapRef.current.get(it.id);
+      if (obj) applyItemInteractiveState(obj, it, m.lampMult);
+    });
+    bumpRender(1500);
+  }, [lightMode, archState.curtainClosed, archState.windowOpen, bumpRender]);
+
+  // Switch 2D / 3D camera
+  useEffect(() => {
+    resetCamera(viewMode);
+  }, [viewMode, resetCamera]);
+
+  // Sync furniture items to Three.js scene
+  useEffect(() => {
+    const ig = itemsGroupRef.current;
+    if (!ig) return;
+    const map = meshMapRef.current;
+    const activeIds = new Set(items.map(i => i.id));
+
+    for (const [id, obj] of map.entries()) {
+      if (!activeIds.has(id)) {
+        obj.userData.disposed = true;
+        ig.remove(obj);
+        map.delete(id);
+      }
+    }
+
+    items.forEach((it) => {
+      let obj = map.get(it.id);
+      const meta = MODEL_CATALOG.find(m => m.type === it.type);
+      const needsRebuild = !obj
+        || (it.type === 'curtain' && obj.userData.isOpen !== it.isOpen);
+
+      if (needsRebuild) {
+        if (obj) {
+          obj.userData.disposed = true;
+          ig.remove(obj);
+        }
+        obj = buildFurnitureMesh(it, roomCfg.height);
+        obj.userData.itemId = it.id;
+        obj.userData.color = it.color;
+        obj.userData.fabricType = it.fabricType || 'velvet';
+        obj.userData.surfaceFinish = it.surfaceFinish || 'satin';
+        obj.userData.isOpen = it.isOpen;
+        obj.traverse((ch) => { if (ch.isMesh && !ch.userData.isContactShadow) ch.userData.itemId = it.id; });
+        ig.add(obj);
+        map.set(it.id, obj);
+
+        // Hem PC hem mobilde gerçekçi GLB modelleri kademeli yükle (ilk açılışı dondurmadan!)
+        if (meta?.hasGlb) {
+          const delayMs = 450 + (items.indexOf(it) % 6) * 320;
+          setTimeout(() => {
+            if (obj.userData.disposed) return;
+            tryUpgradeWithRealGlb(obj, it.type, meta.size, () => {
+              const latest = itemsRef.current.find((x) => x.id === it.id) || it;
+              applyPbrColorAndSurface(
+                obj,
+                latest.color,
+                latest.fabricType || 'velvet',
+                latest.surfaceFinish || 'satin',
+                meta.defaultColor || ''
+              );
+              bumpRender(1400);
+            });
+          }, delayMs);
+        }
+      }
+
+      obj.position.set(it.x, 0, it.z);
+      obj.rotation.y = it.rot || 0;
+      obj.scale.setScalar(it.scale || 1);
+
+      const curFab = it.fabricType || 'velvet';
+      const curSurf = it.surfaceFinish || 'satin';
+      if (obj.userData.color !== it.color || obj.userData.fabricType !== curFab || obj.userData.surfaceFinish !== curSurf) {
+        obj.userData.color = it.color;
+        obj.userData.fabricType = curFab;
+        obj.userData.surfaceFinish = curSurf;
+        applyPbrColorAndSurface(obj, it.color, curFab, curSurf, meta?.defaultColor || '');
+      }
+      const lampMult = (LIGHT_MODES[lightModeRef.current] || LIGHT_MODES.day).lampMult;
+      applyItemInteractiveState(obj, it, lampMult);
+    });
+    bumpRender(1400);
+  }, [items, roomCfg.height, sceneReadyTick, bumpRender]);
+
+  // Selection ring on floor
+  useEffect(() => {
+    const ring = ringRef.current;
+    if (!ring) return;
+    if (!selectedId || String(selectedId).startsWith('arch:')) {
+      ring.visible = false;
+      return;
+    }
+    const obj = meshMapRef.current.get(selectedId);
+    if (!obj) { ring.visible = false; return; }
+    const box = new THREE.Box3().setFromObject(obj);
+    const sz = box.getSize(new THREE.Vector3());
+    const ctr = box.getCenter(new THREE.Vector3());
+    ring.position.set(ctr.x, 0.016, ctr.z);
+    ring.scale.setScalar(Math.max(0.45, Math.max(sz.x, sz.z) / 2 + 0.14));
+    ring.visible = true;
+  }, [selectedId, items]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e) => {
+      if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
+      if (e.key === 'Escape') setSelectedId(null);
+      if (e.key === 'Delete' && selectedIdRef.current && !String(selectedIdRef.current).startsWith('arch:')) deleteSelected();
+      if (e.key.toLowerCase() === 'r' && selectedIdRef.current && !String(selectedIdRef.current).startsWith('arch:')) {
+        const cur = itemsRef.current.find(x => x.id === selectedIdRef.current);
+        if (cur) updateSelected({ rot: cur.rot + (e.shiftKey ? -Math.PI / 12 : Math.PI / 12) });
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [deleteSelected, updateSelected, undo]);
+
+  const handleCanvasDrop = (ev) => {
+    ev.preventDefault();
+    const type = ev.dataTransfer.getData('text/plain');
+    if (!type || !rendererRef.current || !cameraRef.current) return;
+    const rect = rendererRef.current.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+      -((ev.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndc, cameraRef.current);
+    const pt = new THREE.Vector3();
+    const hit = rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt);
+    addModelAt(type, hit ? pt.x : 0, hit ? pt.z : 0);
+  };
+
+  const downloadHdRender = () => {
+    const r = rendererRef.current;
+    const s = sceneRef.current;
+    const c = cameraRef.current;
+    if (!r || !s || !c) return;
+    const wasRing = ringRef.current?.visible;
+    if (ringRef.current) ringRef.current.visible = false;
+    r.render(s, c);
+    const a = document.createElement('a');
+    a.href = r.domElement.toDataURL('image/png');
+    a.download = `lazim-3b-render-${roomName.toLowerCase()}-${Date.now()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (ringRef.current && wasRing) ringRef.current.visible = true;
+    onToast?.('Temiz yüksek çözünürlüklü 3B render PNG olarak indirildi.', false);
+  };
+
+  const addAllRoomToCart = () => {
+    if (!items.length) { onToast?.('Sahnede sepete eklenecek ürün bulunmuyor.', false); return; }
+    items.forEach((it) => {
+      const meta = MODEL_CATALOG.find(m => m.type === it.type);
+      addToCart({
+        id: `studio3d-${it.type}-${String(it.color || '').replace('#', '')}`,
+        name: it.name,
+        desc: meta?.desc || 'LAZIM 3B Stüdyo tasarım ürünü',
+        price: it.price || 2500,
+        seller: 'LAZIM Tasarım Mağazası',
+        delivery: '3–5 İş Günü · Adrese Teslim',
+        emoji: meta?.emoji || '🛋️',
+      });
+    });
+    onToast?.(`${items.length} tasarım ürünü (≈ ${totalFurnitureCost.toLocaleString('tr-TR')} ₺) sepete eklendi!`, true);
+  };
+
+  const captureThumb = () => {
+    const r = rendererRef.current;
+    const s = sceneRef.current;
+    const c = cameraRef.current;
+    if (!r || !s || !c) return '';
+    try {
+      const wasRing = ringRef.current?.visible;
+      if (ringRef.current) ringRef.current.visible = false;
+      r.render(s, c);
+      const dataUrl = r.domElement.toDataURL('image/jpeg', 0.65);
+      if (ringRef.current && wasRing) ringRef.current.visible = true;
+      return dataUrl;
+    } catch { return ''; }
+  };
+
+  const handleSaveDesign = async () => {
+    setSavingDesign(true);
+    const title = designTitle.trim() || `${roomName} · ${new Date().toLocaleDateString('tr-TR')}`;
+    const res = await saveStudioDesign({
+      title,
+      roomName,
+      roomCfg,
+      archState,
+      items,
+      thumbnail: captureThumb(),
+    }, user);
+    setSavingDesign(false);
+    setSavePromptOpen(false);
+    setDesignTitle('');
+    setSavedDesigns(res.list || readLocalDesigns());
+    if (res.error) {
+      onToast?.(`Tasarım cihazına kaydedildi (bulut uyarısı: ${res.error})`, false);
+    } else {
+      onToast?.(`"${title}" kaydedildi! Tasarımlarım bölümünden tekrar açabilirsin.`, false);
+    }
+  };
+
+  const handleLoadDesign = (d) => {
+    if (!d) return;
+    pushHistory(itemsRef.current);
+    setRoomName(d.roomName || 'Salon');
+    if (d.roomCfg) setRoomCfg(d.roomCfg);
+    if (d.archState) setArchState(d.archState);
+    if (Array.isArray(d.items)) setItems(d.items);
+    setSelectedId(null);
+    setDesignsModalOpen(false);
+    bumpRender(1600);
+    onToast?.(`"${d.title}" yüklendi ve düzenlemeye hazır.`, false);
+  };
+
+  const handleDeleteDesign = async (id) => {
+    const res = await deleteStudioDesign(id, user);
+    setSavedDesigns(res.list || []);
+    onToast?.('Kayıtlı tasarım silindi.', false);
+  };
+
+  const openSummaryModal = () => {
+    const map = {};
+    items.forEach((it) => { map[it.id] = true; });
+    setSummaryChecked(map);
+    setSummaryModalOpen(true);
+  };
+
+  const addCheckedSummaryToCart = () => {
+    const chosen = items.filter((it) => summaryChecked[it.id] !== false);
+    if (!chosen.length) {
+      onToast?.('Lütfen sepete eklemek için en az bir ürün seç.', false);
+      return;
+    }
+    chosen.forEach((it) => {
+      const meta = MODEL_CATALOG.find(m => m.type === it.type);
+      addToCart({
+        id: `studio3d-${it.type}-${it.color}`,
+        name: it.name,
+        desc: `${roomName} · ${Math.round((meta?.size?.[0] || 1) * 100)}×${Math.round((meta?.size?.[2] || 0.5) * 100)} cm`,
+        price: it.price || 2500,
+        seller: 'LAZIM Tasarım Mağazası',
+        delivery: '3–5 İş Günü · Adrese Teslim',
+        emoji: meta?.emoji || '🛋️',
+      });
+    });
+    setSummaryModalOpen(false);
+    onToast?.(`${chosen.length} ürün LAZIM Market sepetine eklendi!`, true);
+    navigate('/market');
+  };
+
+  const sendToQuote = () => {
+    const r = rendererRef.current;
+    const s = sceneRef.current;
+    const c = cameraRef.current;
+    let previewImage = null;
+    if (r && s && c) {
+      const wasRing = ringRef.current?.visible;
+      if (ringRef.current) ringRef.current.visible = false;
+      r.render(s, c);
+      try { previewImage = r.domElement.toDataURL('image/jpeg', 0.84); } catch {}
+      if (ringRef.current && wasRing) ringRef.current.visible = true;
+    }
+    const sheet = {
+      generatedAt: new Date().toISOString(),
+      sourceTab: 'pro-studio-3d',
+      serviceMode: 'cad',
+      room: roomName,
+      style: 'Modern',
+      floor: FLOOR_FINISHES.find(f => f.id === roomCfg.floorFinish)?.label || 'Meşe Parke',
+      previewImage,
+      render3dImage: previewImage,
+      netM2: areaM2,
+      wallM2: +((roomCfg.width + roomCfg.depth) * 2 * roomCfg.height * 0.85).toFixed(1),
+      dimensions: { w: Math.round(roomCfg.width * 100), d: Math.round(roomCfg.depth * 100), h: Math.round(roomCfg.height * 100) },
+      ralPrimary: roomCfg.wallLabel,
+      ralColors: [{ role: 'Duvar Boyası', label: roomCfg.wallLabel, hex: roomCfg.wallHex }],
+    };
+    try { sessionStorage.setItem('lazim_pending_tech_sheet', JSON.stringify(sheet)); } catch {
+      const { previewImage: _p, render3dImage: _r, ...light } = sheet;
+      try { sessionStorage.setItem('lazim_pending_tech_sheet', JSON.stringify(light)); } catch {}
+    }
+    navigate('/ilanlar?new=1&from=studio');
+  };
+
+  return (
+    <div className="lz-pro3d-shell">
+      {/* SOL PANEL: 10 KATEGORİLİ + ALT KATEGORİLİ ÜRÜN KÜTÜPHANESİ */}
+      <aside className="lz-pro3d-left">
+        <div className="lz-pro3d-pane-head">
+          <strong>Ürün Kütüphanesi ({MODEL_CATALOG.length})</strong>
+          <small>Kategori &amp; alt kategori seç, tıkla veya 3B odaya sürükle</small>
+        </div>
+
+        <div className="lz-pro3d-search">
+          <Search size={14} color="#8A8378" />
+          <input
+            type="text"
+            placeholder="Chester, zigon, vitrin, avize ara…"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+          />
+          {searchQ && (
+            <button
+              type="button"
+              onClick={() => setSearchQ('')}
+              style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#8A8378', padding: 0, display: 'grid', placeItems: 'center' }}
+              aria-label="Aramayı temizle"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+
+        <div className="lz-pro3d-catalog">
+          {groupedCatalog.map((cat) => {
+            const isExpanded = Boolean(searchQ.trim()) || Boolean(openCats[cat.id]);
+            return (
+              <div key={cat.id} className="lz-pro3d-acc">
+                <button
+                  type="button"
+                  className={`lz-pro3d-acc-head ${isExpanded ? 'open' : ''}`}
+                  aria-expanded={isExpanded}
+                  onClick={() => setOpenCats((prev) => ({ ...prev, [cat.id]: !prev[cat.id] }))}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                    <span style={{ fontSize: 15, flex: 'none' }}>{cat.icon}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cat.label}</span>
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#7A7E8C', fontSize: 11, flex: 'none' }}>
+                    <span className="lz-pro3d-acc-cnt">{searchQ.trim() ? cat.items.length : cat.totalCount}</span>
+                    {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  </span>
+                </button>
+
+                {isExpanded && (
+                  <div className="lz-pro3d-acc-body">
+                    {!searchQ.trim() && cat.subcategories.length > 1 && (
+                      <div className="lz-pro3d-subchips">
+                        <button
+                          type="button"
+                          className={!cat.activeSub ? 'on' : ''}
+                          onClick={() => setSubCatFilter((p) => ({ ...p, [cat.id]: '' }))}
+                        >
+                          Tümü
+                        </button>
+                        {cat.subcategories.map((sc) => (
+                          <button
+                            key={sc}
+                            type="button"
+                            className={cat.activeSub === sc ? 'on' : ''}
+                            onClick={() => setSubCatFilter((p) => ({ ...p, [cat.id]: sc }))}
+                          >
+                            {sc}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {cat.items.map((m) => (
+                      <div
+                        key={m.type}
+                        draggable
+                        onDragStart={(e) => e.dataTransfer.setData('text/plain', m.type)}
+                        onClick={() => addModelAt(m.type, (Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 1.1)}
+                        className="lz-pro3d-cat-card"
+                        title={`${m.desc} — Eklemek için tıkla veya sahneye sürükle`}
+                      >
+                        <span className="lz-pro3d-cat-ic" style={{ background: `${m.defaultColor}33`, border: `1px solid ${m.defaultColor}66` }}>
+                          {m.emoji}
+                        </span>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <strong>{m.name}</strong>
+                          <small>{Math.round(m.size[0] * 100)}×{Math.round(m.size[2] * 100)} cm · {m.price.toLocaleString('tr-TR')} ₺</small>
+                        </div>
+                        <span className="lz-pro3d-add-ic"><Plus size={14} /></span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {groupedCatalog.length === 0 && (
+            <div style={{ textAlign: 'center', padding: '18px 8px', fontSize: 12.5, color: '#7A7E8C' }}>
+              "{searchQ}" için ürün bulunamadı.
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* ORTA PANEL: GENİŞ, AYDINLIK 3B / 2B ODA SAHNESİ */}
+      <section className="lz-pro3d-center">
+        <div className="lz-pro3d-toolbar">
+          <div className="lz-pro3d-tgroup">
+            <button type="button" className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')} title="360° 3B Görünüm">
+              <Box size={14} /> 3B
+            </button>
+            <button type="button" className={viewMode === '2d' ? 'on' : ''} onClick={() => setViewMode('2d')} title="Üstten 2B Plan">
+              <Grid size={14} /> 2B Plan
+            </button>
+          </div>
+
+          <div className="lz-pro3d-tgroup">
+            <button type="button" className={lightMode === 'morning' ? 'on' : ''} onClick={() => setLightMode('morning')}>
+              <Sunrise size={14} /> Sabah
+            </button>
+            <button type="button" className={lightMode === 'day' ? 'on' : ''} onClick={() => setLightMode('day')}>
+              <Sun size={14} /> Öğle
+            </button>
+            <button type="button" className={lightMode === 'sunset' ? 'on' : ''} onClick={() => setLightMode('sunset')}>
+              <Sunset size={14} /> Altın Saat
+            </button>
+            <button type="button" className={lightMode === 'night' ? 'on' : ''} onClick={() => setLightMode('night')}>
+              <Moon size={14} /> Akşam
+            </button>
+          </div>
+
+          <div className="lz-pro3d-tgroup">
+            <button type="button" onClick={undo} disabled={!history.length} title="Son işlemi geri al (Ctrl+Z)">
+              <Undo2 size={14} /> Geri Al
+            </button>
+            <button type="button" className={showGrid ? 'on' : ''} onClick={() => setShowGrid(v => !v)} title="Gerçek ölçek (50 cm) zemin ızgarası">
+              <Grid size={14} /> Izgara
+            </button>
+            <button type="button" onClick={() => resetCamera(viewMode)} title="Kamerayı başlangıç açısına döndür">
+              <RefreshCw size={14} /> Sıfırla
+            </button>
+          </div>
+
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button type="button" className="lz-pro3d-pill" onClick={() => { setDesignTitle(`${roomName} Tasarımım`); setSavePromptOpen(true); }} title="Tasarımı kaydet">
+              <Save size={13} /> Kaydet
+            </button>
+            <button type="button" className="lz-pro3d-pill" onClick={() => setDesignsModalOpen(true)} title="Kayıtlı tasarımlarım">
+              <FolderOpen size={13} /> Tasarımlarım ({savedDesigns.length})
+            </button>
+            <button type="button" className="lz-pro3d-pill" onClick={downloadHdRender} title="Temiz PNG görüntü indir">
+              <Camera size={13} /> HD Render
+            </button>
+            <button type="button" className="lz-pro3d-pill ok" onClick={openSummaryModal} title="Odadaki ürün listesi & sepet özeti">
+              <ListChecks size={13} /> Alışveriş Listesi
+            </button>
+            <button type="button" className="lz-pro3d-pill gold" onClick={sendToQuote} title="Bu tasarımla ustalardan teklif iste">
+              <FileCheck2 size={13} /> Teklif Al
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={`lz-pro3d-viewport ${mobileOrbit ? 'orbit-unlocked' : 'orbit-scroll-safe'}`}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleCanvasDrop}
+        >
+          <div ref={mountRef} style={{ position: 'absolute', inset: 0 }} />
+          <button
+            type="button"
+            className={`lz-pro3d-mob-orbit-btn ${mobileOrbit ? 'on' : ''}`}
+            onClick={() => setMobileOrbit(v => !v)}
+          >
+            <Move3d size={14} /> {mobileOrbit ? 'Kaydırmaya Dön' : '3B’yi Döndür'}
+          </button>
+          {selectedSurface && (
+            <div className="lz-pro3d-surface-badge" role="status">
+              <span className="lz-pro3d-surface-dot" />
+              {selectedSurface === 'wall' && 'Duvar seçildi — Sağdan RAL boya veya kaplama uygula'}
+              {selectedSurface === 'floor' && 'Zemin seçildi — Sağdan parke, mermer veya seramik seç'}
+              {selectedSurface === 'ceiling' && 'Tavan seçildi — Sağdan renk, tip ve ışık seviyesi ayarla'}
+            </div>
+          )}
+        </div>
+
+        <div className="lz-pro3d-statusbar">
+          <span><strong>{roomName}</strong> · {Math.round(roomCfg.width * 100)}×{Math.round(roomCfg.depth * 100)}×{Math.round(roomCfg.height * 100)} cm ({areaM2} m²) · Duvara, zemine, tavana veya eşyaya tıkla</span>
+          <span><strong>{items.length} Parça</strong> · ≈ {totalEstCost.toLocaleString('tr-TR')} ₺</span>
+        </div>
+      </section>
+
+      {/* SAĞ PANEL: 5 SEKMELİ SADE AYAR PANELİ (ODA · DUVAR · ZEMİN · TAVAN · EŞYA) */}
+      <aside className="lz-pro3d-right">
+        <div className="lz-pro3d-rtabs" role="tablist" aria-label="Stüdyo Ayar Sekmeleri">
+          {INSPECTOR_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={rightTab === t.id}
+              className={rightTab === t.id ? 'on' : ''}
+              onClick={() => setRightTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* 1. ODA SEKMESİ */}
+        {rightTab === 'room' && (
+          <div className="lz-pro3d-inspector">
+            <div className="lz-pro3d-sec">
+              <label>Hazır Oda Şablonu</label>
+              <div className="lz-pro3d-rooms">
+                {Object.keys(ROOM_PRESETS).map((r) => (
+                  <button key={r} type="button" className={roomName === r ? 'on' : ''} onClick={() => applyPreset(r)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label>Oda Ölçüleri ({areaM2} m²) — Kaydır veya Elle Gir</label>
+              <div className="lz-pro3d-dim">
+                <div className="lz-pro3d-dim-head">
+                  <span>Genişlik</span>
+                  <div className="lz-pro3d-num">
+                    <input
+                      type="number"
+                      aria-label="Oda genişliği (cm)"
+                      min={200}
+                      max={1200}
+                      step={5}
+                      value={Math.round(roomCfg.width * 100)}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v) && v >= 200 && v <= 1200) setRoomCfg(c => ({ ...c, width: v / 100 }));
+                      }}
+                    />
+                    <span>cm</span>
+                  </div>
+                </div>
+                <input type="range" min={200} max={1000} step={10} value={Math.round(roomCfg.width * 100)} onChange={e => setRoomCfg(c => ({ ...c, width: Number(e.target.value) / 100 }))} />
+              </div>
+              <div className="lz-pro3d-dim">
+                <div className="lz-pro3d-dim-head">
+                  <span>Derinlik</span>
+                  <div className="lz-pro3d-num">
+                    <input
+                      type="number"
+                      aria-label="Oda derinliği (cm)"
+                      min={200}
+                      max={1000}
+                      step={5}
+                      value={Math.round(roomCfg.depth * 100)}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v) && v >= 200 && v <= 1000) setRoomCfg(c => ({ ...c, depth: v / 100 }));
+                      }}
+                    />
+                    <span>cm</span>
+                  </div>
+                </div>
+                <input type="range" min={200} max={900} step={10} value={Math.round(roomCfg.depth * 100)} onChange={e => setRoomCfg(c => ({ ...c, depth: Number(e.target.value) / 100 }))} />
+              </div>
+              <div className="lz-pro3d-dim">
+                <div className="lz-pro3d-dim-head">
+                  <span>Tavan Yüksekliği</span>
+                  <div className="lz-pro3d-num">
+                    <input
+                      type="number"
+                      aria-label="Tavan yüksekliği (cm)"
+                      min={220}
+                      max={420}
+                      step={5}
+                      value={Math.round(roomCfg.height * 100)}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v) && v >= 220 && v <= 420) setRoomCfg(c => ({ ...c, height: v / 100 }));
+                      }}
+                    />
+                    <span>cm</span>
+                  </div>
+                </div>
+                <input type="range" min={220} max={400} step={5} value={Math.round(roomCfg.height * 100)} onChange={e => setRoomCfg(c => ({ ...c, height: Number(e.target.value) / 100 }))} />
+              </div>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label>Oda Yapı Elemanları (Etkileşimli)</label>
+              <div className="lz-pro3d-chips">
+                <button type="button" onClick={() => selectTarget('arch:door')}><DoorOpen size={12} style={{ verticalAlign: -2, marginRight: 4 }} />Kapı ({archState.doorOpen ? 'Açık' : 'Kapalı'})</button>
+                <button type="button" onClick={() => selectTarget('arch:window')}>Pencere ({archState.windowOpen ? 'Açık' : 'Kapalı'})</button>
+                <button type="button" onClick={() => selectTarget('arch:curtain')}><Blinds size={12} style={{ verticalAlign: -2, marginRight: 4 }} />Perde ({archState.curtainClosed ? 'Kapalı' : 'Açık'})</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 2. DUVAR SEKMESİ (BOYA + RAL + ÖZEL RENK + KAPLAMA) */}
+        {rightTab === 'wall' && (
+          <div className="lz-pro3d-inspector">
+            <div className="lz-pro3d-sec">
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Duvar Boyası (RAL)</span>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: '#8D673D', textTransform: 'none', letterSpacing: 0 }}>
+                  <Palette size={12} /> Özel Renk
+                  <input
+                    type="color"
+                    value={roomCfg.wallHex}
+                    onChange={(e) => setRoomCfg(c => ({ ...c, wallHex: e.target.value, wallLabel: `Özel (${e.target.value.toUpperCase()})` }))}
+                    style={{ width: 20, height: 20, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
+                  />
+                </label>
+              </label>
+
+              <div className="lz-pro3d-search" style={{ marginBottom: 4 }}>
+                <Search size={13} color="#8A8378" />
+                <input
+                  type="text"
+                  placeholder="RAL kodu veya ad ara (ör. 9010, Adaçayı)…"
+                  value={ralSearch}
+                  onChange={e => setRalSearch(e.target.value)}
+                />
+              </div>
+
+              <div className="lz-pro3d-swatches">
+                {filteredRals.map((sw) => (
+                  <button
+                    key={sw.code}
+                    type="button"
+                    title={`${sw.code} · ${sw.name}`}
+                    className={roomCfg.wallHex === sw.hex ? 'on' : ''}
+                    style={{ background: sw.hex }}
+                    onClick={() => setRoomCfg(c => ({ ...c, wallHex: sw.hex, wallLabel: `${sw.code} · ${sw.name}` }))}
+                  />
+                ))}
+              </div>
+              <div className="lz-pro3d-coord" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i style={{ width: 16, height: 16, borderRadius: 5, background: roomCfg.wallHex, border: '1px solid rgba(0,0,0,.2)', display: 'inline-block', flex: 'none' }} />
+                <strong style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomCfg.wallLabel}</strong>
+              </div>
+
+              <button
+                type="button"
+                className="lz-pro3d-ral-open-btn"
+                onClick={() => setRalModalTarget('wall')}
+              >
+                <Palette size={14} /> RAL Kartelası ({RAL_CLASSIC_213.length})
+              </button>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label>Duvar Kaplaması</label>
+              <div className="lz-pro3d-chips">
+                {WALL_FINISHES.map((wf) => (
+                  <button key={wf.id} type="button" className={roomCfg.wallFinish === wf.id ? 'on' : ''} onClick={() => setRoomCfg(c => ({ ...c, wallFinish: wf.id }))}>
+                    {wf.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. ZEMİN SEKMESİ (12 KAPLAMA + RAL TONLAMA) */}
+        {rightTab === 'floor' && (
+          <div className="lz-pro3d-inspector">
+            <div className="lz-pro3d-sec">
+              <label>Zemin Kaplaması ({FLOOR_FINISHES.length} Çeşit)</label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {FLOOR_FINISHES.map((ff) => (
+                  <button
+                    key={ff.id}
+                    type="button"
+                    className={`lz-pro3d-floor-btn ${roomCfg.floorFinish === ff.id ? 'on' : ''}`}
+                    onClick={() => setRoomCfg(c => ({ ...c, floorFinish: ff.id, floorHex: '', floorColorLabel: 'Doğal Doku' }))}
+                  >
+                    <i style={{ width: 22, height: 22, borderRadius: 7, background: ff.color, border: '1px solid rgba(0,0,0,.18)', display: 'inline-block', flex: 'none' }} />
+                    <span>{ff.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Zemin Renk Tonu / Epoksi</span>
+                {roomCfg.floorHex && (
+                  <button
+                    type="button"
+                    onClick={() => setRoomCfg(c => ({ ...c, floorHex: '', floorColorLabel: 'Doğal Doku' }))}
+                    style={{ border: 'none', background: 'none', color: '#8D673D', fontSize: 11, fontWeight: 700, cursor: 'pointer', textTransform: 'none' }}
+                  >
+                    Doğala Dön
+                  </button>
+                )}
+              </label>
+              <div className="lz-pro3d-coord" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i style={{ width: 16, height: 16, borderRadius: 5, background: roomCfg.floorHex || '#C69E6B', border: '1px solid rgba(0,0,0,.2)', display: 'inline-block', flex: 'none' }} />
+                <strong style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomCfg.floorColorLabel || 'Doğal Doku'}</strong>
+              </div>
+              <button
+                type="button"
+                className="lz-pro3d-ral-open-btn"
+                onClick={() => setRalModalTarget('floor')}
+              >
+                <Palette size={14} /> RAL Kartelası ({RAL_CLASSIC_213.length})
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 4. TAVAN SEKMESİ (7 MODEL + 213 RAL + IŞIK) */}
+        {rightTab === 'ceiling' && (
+          <div className="lz-pro3d-inspector">
+            <div className="lz-pro3d-sec">
+              <label>Tavan Modeli ({CEILING_TYPES.length} Çeşit)</label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {CEILING_TYPES.map((ct) => (
+                  <button
+                    key={ct.id}
+                    type="button"
+                    className={`lz-pro3d-floor-btn ${roomCfg.ceilingType === ct.id ? 'on' : ''}`}
+                    onClick={() => setRoomCfg(c => ({ ...c, ceilingType: ct.id }))}
+                  >
+                    <span>{ct.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Tavan Boyası (RAL)</span>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: '#8D673D', textTransform: 'none', letterSpacing: 0 }}>
+                  <Palette size={12} /> Özel Renk
+                  <input
+                    type="color"
+                    value={roomCfg.ceilingHex || '#F7F5F0'}
+                    onChange={(e) => setRoomCfg(c => ({ ...c, ceilingHex: e.target.value, ceilingLabel: `Özel (${e.target.value.toUpperCase()})` }))}
+                    style={{ width: 20, height: 20, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
+                  />
+                </label>
+              </label>
+              <div className="lz-pro3d-swatches" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+                {CEILING_COLORS.map((cc) => (
+                  <button
+                    key={cc.hex}
+                    type="button"
+                    title={cc.name}
+                    className={roomCfg.ceilingHex === cc.hex ? 'on' : ''}
+                    style={{ background: cc.hex }}
+                    onClick={() => setRoomCfg(c => ({ ...c, ceilingHex: cc.hex, ceilingLabel: cc.name }))}
+                  />
+                ))}
+              </div>
+              <div className="lz-pro3d-coord" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i style={{ width: 16, height: 16, borderRadius: 5, background: roomCfg.ceilingHex || '#F7F5F0', border: '1px solid rgba(0,0,0,.2)', display: 'inline-block', flex: 'none' }} />
+                <strong style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomCfg.ceilingLabel || 'Saf Beyaz'}</strong>
+              </div>
+              <button
+                type="button"
+                className="lz-pro3d-ral-open-btn"
+                onClick={() => setRalModalTarget('ceiling')}
+              >
+                <Palette size={14} /> RAL Kartelası ({RAL_CLASSIC_213.length})
+              </button>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label>Tavan LED / Spot Işık Seviyesi (%{Math.round((roomCfg.ceilingLight ?? 1) * 100)})</label>
+              <input
+                type="range"
+                min={0}
+                max={150}
+                value={Math.round((roomCfg.ceilingLight ?? 1) * 100)}
+                onChange={e => setRoomCfg(c => ({ ...c, ceilingLight: Number(e.target.value) / 100 }))}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 5. EŞYA & YAPI ELEMANI ETKİLEŞİM SEKMESİ */}
+        {rightTab === 'item' && (
+          <div className="lz-pro3d-inspector">
+            {!selectedId && (
+              <div style={{ padding: '24px 12px', textAlign: 'center', color: '#6B6F7E', fontSize: 13, lineHeight: 1.55 }}>
+                3B odadaki herhangi bir <strong>mobilya, lamba, TV, dolap, kapı, pencere veya perdeye</strong> tıklayarak buradan gerçek zamanlı kontrol edebilirsin.
+              </div>
+            )}
+
+            {/* KAPI KONTROLÜ */}
+            {selectedId === 'arch:door' && (
+              <>
+                <div className="lz-pro3d-pane-head" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div><strong>Oda Kapısı</strong><small>Menteşeli Ahşap İç Kapı</small></div>
+                  <button type="button" className="btn btn-sm" onClick={() => setSelectedId(null)}><X size={14} /></button>
+                </div>
+                <button
+                  type="button"
+                  className="lz-btn-gold"
+                  style={{ width: '100%', borderRadius: 11, padding: '11px 14px', fontSize: 13.5 }}
+                  onClick={() => setArchState(s => ({ ...s, doorOpen: !s.doorOpen }))}
+                >
+                  <DoorOpen size={16} /> {archState.doorOpen ? 'Kapıyı Kapat' : 'Kapıyı Aç'}
+                </button>
+              </>
+            )}
+
+            {/* PENCERE KONTROLÜ */}
+            {selectedId === 'arch:window' && (
+              <>
+                <div className="lz-pro3d-pane-head" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div><strong>Salon Penceresi</strong><small>Açılır Cam Kanat</small></div>
+                  <button type="button" className="btn btn-sm" onClick={() => setSelectedId(null)}><X size={14} /></button>
+                </div>
+                <button
+                  type="button"
+                  className="lz-btn-gold"
+                  style={{ width: '100%', borderRadius: 11, padding: '11px 14px', fontSize: 13.5 }}
+                  onClick={() => setArchState(s => ({ ...s, windowOpen: !s.windowOpen }))}
+                >
+                  {archState.windowOpen ? 'Pencereyi Kapat' : 'Pencereyi Aç'}
+                </button>
+              </>
+            )}
+
+            {/* PERDE KONTROLÜ */}
+            {selectedId === 'arch:curtain' && (
+              <>
+                <div className="lz-pro3d-pane-head" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div><strong>Pencere Perdesi</strong><small>Keten Fon &amp; Tül</small></div>
+                  <button type="button" className="btn btn-sm" onClick={() => setSelectedId(null)}><X size={14} /></button>
+                </div>
+                <button
+                  type="button"
+                  className="lz-btn-gold"
+                  style={{ width: '100%', borderRadius: 11, padding: '11px 14px', fontSize: 13.5 }}
+                  onClick={() => setArchState(s => ({ ...s, curtainClosed: !s.curtainClosed }))}
+                >
+                  <Blinds size={16} /> {archState.curtainClosed ? 'Perdeyi Aç' : 'Perdeyi Kapat'}
+                </button>
+                <div className="lz-pro3d-sec">
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>Perde Rengi (RAL)</span>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: '#8D673D', textTransform: 'none', letterSpacing: 0 }}>
+                      <Palette size={12} /> Özel
+                      <input
+                        type="color"
+                        value={archState.curtainHex || '#EFEAE0'}
+                        onChange={(e) => setArchState(s => ({ ...s, curtainHex: e.target.value }))}
+                        style={{ width: 20, height: 20, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
+                      />
+                    </label>
+                  </label>
+                  <div className="lz-pro3d-swatches">
+                    {RAL_SWATCHES.slice(0, 14).map((sw) => (
+                      <button
+                        key={sw.code}
+                        type="button"
+                        title={`${sw.code} · ${sw.name}`}
+                        className={archState.curtainHex === sw.hex ? 'on' : ''}
+                        style={{ background: sw.hex }}
+                        onClick={() => setArchState(s => ({ ...s, curtainHex: sw.hex }))}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="lz-pro3d-ral-open-btn"
+                    onClick={() => setRalModalTarget('curtain')}
+                  >
+                    <Palette size={14} /> RAL Kartelası ({RAL_CLASSIC_213.length})
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* MOBİLYA / LAMBA / TV / DOLAP KONTROLLERİ */}
+            {selectedItem && (
+              <>
+                <div className="lz-pro3d-pane-head" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <strong>{selectedItem.name}</strong>
+                    <small>{Number(selectedItem.price || 0).toLocaleString('tr-TR')} ₺</small>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={() => setSelectedId(null)} aria-label="Seçimi kapat">
+                    <X size={14} />
+                  </button>
+                </div>
+
+                {/* LAMBA ETKİLEŞİMİ: AÇ/KAPAT + IŞIK SEVİYESİ */}
+                {LAMP_TYPES.has(selectedItem.type) && (
+                  <div className="lz-pro3d-sec">
+                    <label>Aydınlatma Kontrolü</label>
+                    <button
+                      type="button"
+                      className="lz-btn-gold"
+                      style={{ width: '100%', borderRadius: 10, padding: '9px 12px', fontSize: 13 }}
+                      onClick={() => updateSelected({ isOn: selectedItem.isOn === false ? true : false })}
+                    >
+                      <Lightbulb size={15} /> {selectedItem.isOn === false ? 'Işığı Aç' : 'Işığı Kapat'}
+                    </button>
+                    {selectedItem.isOn !== false && (
+                      <div style={{ marginTop: 6 }}>
+                        <small style={{ fontSize: 11.5, color: '#525665' }}>Işık Seviyesi: <strong>%{Math.round((selectedItem.lightLevel ?? 1) * 100)}</strong></small>
+                        <input
+                          type="range"
+                          min={20}
+                          max={160}
+                          value={Math.round((selectedItem.lightLevel ?? 1) * 100)}
+                          onChange={e => updateSelected({ lightLevel: Number(e.target.value) / 100 })}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TV ETKİLEŞİMİ: TV AÇ/KAPAT + ÇEKMECE */}
+                {selectedItem.type === 'tvUnit' && (
+                  <div className="lz-pro3d-sec">
+                    <label>TV &amp; Ünite Kontrolü</label>
+                    <button
+                      type="button"
+                      className="lz-btn-gold"
+                      style={{ width: '100%', borderRadius: 10, padding: '9px 12px', fontSize: 13 }}
+                      onClick={() => updateSelected({ isOn: selectedItem.isOn === false ? true : false })}
+                    >
+                      <Tv size={15} /> {selectedItem.isOn === false ? 'Televizyonu Aç' : 'Televizyonu Kapat'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ width: '100%', marginTop: 6 }}
+                      onClick={() => updateSelected({ isOpen: !selectedItem.isOpen })}
+                    >
+                      {selectedItem.isOpen ? 'Çekmeceyi Kapat' : 'Çekmeceyi Aç'}
+                    </button>
+                  </div>
+                )}
+
+                {/* DOLAP / ÇEKMECE / PERDE AÇ-KAPAT */}
+                {OPENABLE_TYPES.has(selectedItem.type) && (
+                  <div className="lz-pro3d-sec">
+                    <label>{selectedItem.type === 'curtain' ? 'Perde Kontrolü' : 'Kapak & Çekmece'}</label>
+                    <button
+                      type="button"
+                      className="lz-btn-gold"
+                      style={{ width: '100%', borderRadius: 10, padding: '9px 12px', fontSize: 13 }}
+                      onClick={() => updateSelected({ isOpen: !selectedItem.isOpen })}
+                    >
+                      <DoorOpen size={15} />{' '}
+                      {selectedItem.type === 'curtain'
+                        ? (selectedItem.isOpen ? 'Perdeyi Kapat' : 'Perdeyi Aç')
+                        : selectedItem.type === 'wardrobe'
+                          ? (selectedItem.isOpen ? 'Kapakları Kapat' : 'Kapakları Aç')
+                          : (selectedItem.isOpen ? 'Çekmeceyi Kapat' : 'Çekmeceyi Aç')}
+                    </button>
+                    {selectedItem.type === 'bathVanity' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ width: '100%', marginTop: 6 }}
+                        onClick={() => updateSelected({ isOn: selectedItem.isOn === false ? true : false })}
+                      >
+                        <Power size={13} /> {selectedItem.isOn === false ? 'Ayna Işığını Aç' : 'Ayna Işığını Kapat'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* KUMAŞ DOKUSU (TÜM DÖŞEMELİ MOBİLYALAR) */}
+                {(SEATING_TYPES.has(selectedItem.type) || selectedMeta?.materialGroup === 'fabric') && (
+                  <div className="lz-pro3d-sec">
+                    <label>Kumaş Dokusu (PBR)</label>
+                    <div className="lz-pro3d-chips">
+                      {FABRIC_TYPES.map((ft) => (
+                        <button
+                          key={ft.id}
+                          type="button"
+                          className={(selectedItem.fabricType || 'velvet') === ft.id ? 'on' : ''}
+                          onClick={() => updateSelected({ fabricType: ft.id })}
+                        >
+                          {ft.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* YÜZEY KAPLAMASI (AHŞAP / MERMER / METAL) */}
+                {selectedMeta?.materialGroup && selectedMeta.materialGroup !== 'fabric' && selectedMeta.materialGroup !== 'glass' && (
+                  <div className="lz-pro3d-sec">
+                    <label>Yüzey Parlaklığı (PBR)</label>
+                    <div className="lz-pro3d-chips">
+                      {SURFACE_FINISHES.map((sf) => (
+                        <button
+                          key={sf.id}
+                          type="button"
+                          className={(selectedItem.surfaceFinish || 'satin') === sf.id ? 'on' : ''}
+                          onClick={() => updateSelected({ surfaceFinish: sf.id })}
+                        >
+                          {sf.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* DÖNDÜRME & ÖLÇEK */}
+                <div className="lz-pro3d-sec">
+                  <label>Döndürme ({Math.round(((selectedItem.rot * 180) / Math.PI) % 360)}°)</label>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    value={Math.round((selectedItem.rot * 180) / Math.PI)}
+                    onChange={(e) => updateSelected({ rot: (Number(e.target.value) * Math.PI) / 180 })}
+                  />
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => updateSelected({ rot: selectedItem.rot - Math.PI / 4 })}>-45°</button>
+                    <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => updateSelected({ rot: selectedItem.rot + Math.PI / 4 })}>+45°</button>
+                    <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => updateSelected({ rot: selectedItem.rot + Math.PI / 2 })}><RotateCw size={12} /> 90°</button>
+                  </div>
+                </div>
+
+                <div className="lz-pro3d-sec">
+                  <label>Boyut (%{Math.round((selectedItem.scale || 1) * 100)})</label>
+                  <input
+                    type="range"
+                    min={70}
+                    max={140}
+                    value={Math.round((selectedItem.scale || 1) * 100)}
+                    onChange={(e) => updateSelected({ scale: Number(e.target.value) / 100 })}
+                  />
+                </div>
+
+                <div className="lz-pro3d-sec">
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>Eşya Rengi (RAL)</span>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: '#8D673D', textTransform: 'none', letterSpacing: 0 }}>
+                      <Palette size={12} /> Özel Renk
+                      <input
+                        type="color"
+                        value={selectedItem.color || '#D6CFC4'}
+                        onChange={(e) => updateSelected({ color: e.target.value })}
+                        style={{ width: 20, height: 20, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
+                      />
+                    </label>
+                  </label>
+                  <div className="lz-pro3d-swatches">
+                    {RAL_SWATCHES.slice(0, 14).map((sw) => (
+                      <button
+                        key={sw.code}
+                        type="button"
+                        title={`${sw.code} · ${sw.name}`}
+                        className={selectedItem.color === sw.hex ? 'on' : ''}
+                        style={{ background: sw.hex }}
+                        onClick={() => updateSelected({ color: sw.hex })}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="lz-pro3d-ral-open-btn"
+                    onClick={() => setRalModalTarget('item')}
+                  >
+                    <Palette size={14} /> RAL Kartelası ({RAL_CLASSIC_213.length})
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 'auto' }}>
+                  <button
+                    type="button"
+                    className="lz-btn-gold"
+                    style={{ width: '100%', borderRadius: 10, padding: '9px 12px', fontSize: 12.5 }}
+                    onClick={() => {
+                      addToCart({
+                        id: `studio3d-${selectedItem.type}`,
+                        name: selectedItem.name,
+                        desc: selectedMeta?.desc || 'LAZIM 3B Stüdyo ürünü',
+                        price: selectedItem.price || 2500,
+                        seller: 'LAZIM Tasarım Mağazası',
+                        delivery: '3–5 İş Günü',
+                        emoji: selectedMeta?.emoji || '🛋️',
+                      });
+                      onToast?.(`"${selectedItem.name}" sepete eklendi!`, true);
+                    }}
+                  >
+                    <ShoppingCart size={14} /> Sepete Ekle
+                  </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <button type="button" className="btn btn-sm" onClick={duplicateSelected}><Copy size={13} /> Kopyala</button>
+                    <button type="button" className="btn btn-sm" style={{ color: '#B91C1C' }} onClick={deleteSelected}><Trash2 size={13} /> Kaldır</button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </aside>
+
+      <RalPaletteModal
+        open={Boolean(ralModalTarget)}
+        onClose={() => setRalModalTarget(null)}
+        activeHex={
+          ralModalTarget === 'ceiling' ? roomCfg.ceilingHex
+            : ralModalTarget === 'floor' ? (roomCfg.floorHex || '#C69E6B')
+              : ralModalTarget === 'curtain' ? archState.curtainHex
+                : ralModalTarget === 'item' ? (selectedItem?.color || '#D6CFC4')
+                  : roomCfg.wallHex
+        }
+        onSelect={(c) => {
+          const lbl = c.label || `${c.ral || ''} · ${c.name}`;
+          if (ralModalTarget === 'wall') {
+            setRoomCfg((prev) => ({ ...prev, wallHex: c.hex, wallLabel: lbl }));
+          } else if (ralModalTarget === 'ceiling') {
+            setRoomCfg((prev) => ({ ...prev, ceilingHex: c.hex, ceilingLabel: lbl }));
+          } else if (ralModalTarget === 'floor') {
+            setRoomCfg((prev) => ({ ...prev, floorHex: c.hex, floorColorLabel: lbl }));
+          } else if (ralModalTarget === 'curtain') {
+            setArchState((prev) => ({ ...prev, curtainHex: c.hex }));
+          } else if (ralModalTarget === 'item') {
+            updateSelected({ color: c.hex });
+          }
+        }}
+      />
+
+      {/* KAYDETME PENCERESİ */}
+      {savePromptOpen && (
+        <div className="modal-bg" onClick={() => setSavePromptOpen(false)} style={{ zIndex: 120 }}>
+          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 17 }}>Tasarımı Kaydet</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setSavePromptOpen(false)}><X size={15} /></button>
+            </div>
+            <div className="field" style={{ marginBottom: 14 }}>
+              <label>Tasarım Adı</label>
+              <input
+                type="text"
+                value={designTitle}
+                onChange={e => setDesignTitle(e.target.value)}
+                placeholder="Örn: Ferah Salon Tasarımım"
+                autoFocus
+              />
+            </div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-sm" onClick={() => setSavePromptOpen(false)}>Vazgeç</button>
+              <button type="button" className="lz-btn-gold" disabled={savingDesign} onClick={handleSaveDesign}>
+                <Save size={14} /> {savingDesign ? 'Kaydediliyor…' : 'Kaydet'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* KAYITLI TASARIMLARIM MODAL */}
+      {designsModalOpen && (
+        <div className="modal-bg" onClick={() => setDesignsModalOpen(false)} style={{ zIndex: 120 }}>
+          <div className="modal" style={{ maxWidth: 680 }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18 }}>Tasarımlarım ({savedDesigns.length})</h3>
+                <small style={{ color: '#6B6F7E' }}>Kaydettiğin 3B odaları tek tıkla geri yükleyip düzenlemeye devam et.</small>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={() => setDesignsModalOpen(false)}><X size={15} /></button>
+            </div>
+            {savedDesigns.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '28px 12px', color: '#6B6F7E', fontSize: 13.5 }}>
+                Henüz kayıtlı tasarımın yok. Üst çubuktaki <strong>Kaydet</strong> butonuyla ilk tasarımını sakla.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+                {savedDesigns.map((d) => (
+                  <div key={d.id} style={{ border: '1px solid #E6E0D6', borderRadius: 14, overflow: 'hidden', background: '#FAF8F4', display: 'flex', flexDirection: 'column' }}>
+                    {d.thumbnail ? (
+                      <img src={d.thumbnail} alt={d.title} style={{ width: '100%', height: 120, objectFit: 'cover' }} />
+                    ) : (
+                      <div style={{ height: 100, display: 'grid', placeItems: 'center', background: '#ECE6DC', color: '#8D673D', fontSize: 12, fontWeight: 700 }}>{d.roomName}</div>
+                    )}
+                    <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+                      <strong style={{ fontSize: 13.5 }}>{d.title}</strong>
+                      <small style={{ color: '#6B6F7E' }}>{d.roomName} · {(d.items || []).length} parça</small>
+                      <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
+                        <button type="button" className="lz-btn-gold" style={{ flex: 1, padding: '7px 10px', fontSize: 12 }} onClick={() => handleLoadDesign(d)}>Yükle</button>
+                        <button type="button" className="btn btn-sm" style={{ color: '#B91C1C' }} onClick={() => handleDeleteDesign(d.id)} aria-label="Sil"><Trash2 size={13} /></button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* IKEA TARZI ALIŞVERİŞ LİSTESİ & SEPET ÖZETİ MODAL */}
+      {summaryModalOpen && (
+        <div className="modal-bg" onClick={() => setSummaryModalOpen(false)} style={{ zIndex: 120 }}>
+          <div className="modal" style={{ maxWidth: 620 }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18 }}>Oda Alışveriş Listesi</h3>
+                <small style={{ color: '#6B6F7E' }}>{roomName} · {Math.round(roomCfg.width * 100)}×{Math.round(roomCfg.depth * 100)} cm ({areaM2} m²)</small>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={() => setSummaryModalOpen(false)}><X size={15} /></button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '48dvh', overflowY: 'auto', marginBottom: 14 }}>
+              {items.map((it) => {
+                const meta = MODEL_CATALOG.find(m => m.type === it.type);
+                const checked = summaryChecked[it.id] !== false;
+                return (
+                  <label key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', borderRadius: 12, border: '1px solid #ECE6DC', background: checked ? '#FAF8F4' : '#FFFFFF', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => setSummaryChecked(prev => ({ ...prev, [it.id]: !checked }))}
+                    />
+                    <span style={{ fontSize: 20 }}>{meta?.emoji || '🛋️'}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong style={{ display: 'block', fontSize: 13.5 }}>{it.name}</strong>
+                      <small style={{ color: '#6B6F7E' }}>
+                        {Math.round((meta?.size?.[0] || 1) * 100)}×{Math.round((meta?.size?.[2] || 0.5) * 100)}×{Math.round((meta?.size?.[1] || 0.8) * 100)} cm
+                      </small>
+                    </div>
+                    <strong style={{ fontSize: 13.5, color: '#1B1D24', whiteSpace: 'nowrap' }}>{Number(it.price || 0).toLocaleString('tr-TR')} ₺</strong>
+                  </label>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 10, borderTop: '1px solid #E6E0D6' }}>
+              <div>
+                <small style={{ color: '#6B6F7E', display: 'block' }}>Seçili Ürün Toplamı</small>
+                <strong style={{ fontSize: 19, color: '#1B1D24' }}>
+                  {items.filter(it => summaryChecked[it.id] !== false).reduce((s, it) => s + (Number(it.price) || 0), 0).toLocaleString('tr-TR')} ₺
+                </strong>
+              </div>
+              <button type="button" className="btn btn-ok" onClick={addCheckedSummaryToCart}>
+                <ShoppingCart size={15} /> Seçilenleri Sepete Ekle &amp; Mağazaya Git
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

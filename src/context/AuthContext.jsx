@@ -1,0 +1,289 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { supabase, isSupabaseConfigured, upsertUserProfile, checkSchemaHealth } from '../lib/supabase';
+import { listMyRoles, requestRoleApplication } from '../services/usersService';
+
+const AuthContext = createContext(null);
+const DEMO_USER_KEY = 'lazim_demo_user_v1';
+
+const DEFAULT_DEMO_USER = {
+  id: 'demo-customer-1',
+  role: 'customer',
+  full_name: 'Misafir Kullanıcı',
+  email: 'misafir@lazim.app',
+  phone: '',
+  city: 'İstanbul',
+  district: 'Kadıköy',
+  trade: '',
+  company_name: '',
+  bio: '',
+  years_exp: 0,
+  price_range: '',
+  avatar_url: '',
+  verified: false,
+  isDemo: true,
+};
+
+function readDemoUser() {
+  try {
+    return { ...DEFAULT_DEMO_USER, ...(JSON.parse(localStorage.getItem(DEMO_USER_KEY) || '{}')) };
+  } catch {
+    return DEFAULT_DEMO_USER;
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(readDemoUser);
+  const [userRoles, setUserRoles] = useState([
+    { role_code: 'customer', status: 'active', is_primary: true },
+    { role_code: 'provider', status: 'active', is_primary: false },
+  ]);
+  const [loading, setLoading] = useState(true);
+  const [schemaHealth, setSchemaHealth] = useState({ connected: isSupabaseConfigured, tablesReady: false, missing: [] });
+
+  const refreshRoles = useCallback(async (targetUser) => {
+    const u = targetUser || user;
+    const res = await listMyRoles(u);
+    if (!res.error) setUserRoles(res.data || []);
+    return res;
+  }, [user]);
+
+  const loadProfile = useCallback(async (authUser) => {
+    if (!authUser || !supabase) {
+      const demo = readDemoUser();
+      setUser(demo);
+      const r = await listMyRoles(demo);
+      setUserRoles(r.data || []);
+      return;
+    }
+    const fallback = {
+      id: authUser.id,
+      email: authUser.email || '',
+      full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Kullanıcı',
+      role: 'customer',
+      phone: '',
+      city: authUser.user_metadata?.city || 'İstanbul',
+      district: '',
+      trade: authUser.user_metadata?.trade || '',
+      company_name: '',
+      bio: '',
+      years_exp: 0,
+      price_range: '',
+      avatar_url: '',
+      verified: false,
+      isDemo: false,
+    };
+    let loaded = fallback;
+    try {
+      const { data, error } = await supabase.from('users').select('*').eq('id', authUser.id).maybeSingle();
+      if (!error && data) {
+        loaded = { ...data, isDemo: false };
+      }
+    } catch {}
+    setUser(loaded);
+    const r = await listMyRoles(loaded);
+    if (!r.error) setUserRoles(r.data || []);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const health = await checkSchemaHealth();
+        if (active) setSchemaHealth(health);
+        if (supabase) {
+          const { data } = await supabase.auth.getSession();
+          if (active && data?.session?.user) {
+            await loadProfile(data.session.user);
+          } else if (active) {
+            const demo = readDemoUser();
+            const r = await listMyRoles(demo);
+            if (active) setUserRoles(r.data || []);
+          }
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    if (!supabase) return () => { active = false; };
+    const { data: sub } = supabase.auth.onAuthStateChange((_ev, session) => {
+      if (session?.user) loadProfile(session.user);
+      else loadProfile(null);
+    });
+    return () => {
+      active = false;
+      sub?.subscription?.unsubscribe();
+    };
+  }, [loadProfile]);
+
+  const signUp = async ({
+    email,
+    password,
+    full_name,
+    username = '',
+    phone = '',
+    role = 'customer',
+    city = 'İstanbul',
+    district = '',
+    trade = '',
+    company_name = '',
+    years_exp = 0,
+    onboardingMeta = null,
+  }) => {
+    if (!supabase) return { error: { message: 'Supabase yapılandırılmamış (.env.local / Vercel Env).' } };
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: {
+          full_name: full_name.trim(),
+          username: username.trim(),
+          phone: phone.trim(),
+          role: 'customer',
+          requested_role: role,
+          city,
+          district: district.trim(),
+          trade: trade.trim(),
+          company_name: company_name.trim(),
+          onboarding: onboardingMeta || null,
+        },
+      },
+    });
+    if (error) return { error };
+    let roleRequestNote = null;
+    if (data?.user && data?.session) {
+      await upsertUserProfile({
+        id: data.user.id,
+        full_name: full_name.trim(),
+        phone: phone.trim(),
+        city: city || 'İstanbul',
+        district: district.trim(),
+        trade: trade.trim(),
+        company_name: company_name.trim(),
+        years_exp: Math.max(0, Math.min(70, parseInt(years_exp, 10) || 0)),
+      });
+      if (['provider', 'seller', 'architect'].includes(role)) {
+        const reqRes = await requestRoleApplication(role, { id: data.user.id, isDemo: false });
+        if (!reqRes.error) {
+          roleRequestNote = 'Profesyonel rol ve belge başvurunuz alındı (yönetici onayı bekliyor).';
+        }
+      }
+      await loadProfile(data.user);
+    } else if (data?.user) {
+      await loadProfile(data.user);
+    }
+    return { data, needsEmailConfirm: Boolean(data?.user && !data?.session), roleRequestNote };
+  };
+
+  const signIn = async ({ email, password }) => {
+    if (!supabase) return { error: { message: 'Supabase yapılandırılmamış.' } };
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { error };
+    if (data?.user) await loadProfile(data.user);
+    return { data };
+  };
+
+  const signOut = async () => {
+    if (supabase) await supabase.auth.signOut();
+    await loadProfile(null);
+  };
+
+  const updateProfile = async (patch) => {
+    const prev = user;
+    const merged = { ...user, ...patch };
+    if (merged.isDemo) {
+      setUser(merged);
+      try { localStorage.setItem(DEMO_USER_KEY, JSON.stringify(merged)); } catch {}
+      return { data: merged, error: null };
+    }
+    const { isDemo, ...dbRow } = merged;
+    const res = await upsertUserProfile(dbRow);
+    if (res?.error || !res?.data) {
+      setUser(prev);
+      return { data: null, error: res?.error || { message: 'Profil güncellenemedi.' } };
+    }
+    setUser({ ...res.data, isDemo: false });
+    return { data: res.data, error: null };
+  };
+
+  const updatePassword = async (newPassword) => {
+    if (user?.isDemo) {
+      return { error: { message: 'Demo modunda şifre değiştirilemez. Gerçek hesabınızla giriş yapın.' } };
+    }
+    if (!supabase) return { error: { message: 'Supabase yapılandırılmamış.' } };
+    if (!newPassword || newPassword.length < 6) {
+      return { error: { message: 'Yeni şifre en az 6 karakter olmalıdır.' } };
+    }
+    const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { error };
+    return { data, error: null };
+  };
+
+  const resetPassword = async (email) => {
+    if (!supabase) return { error: { message: 'Supabase yapılandırılmamış.' } };
+    const clean = String(email || '').trim();
+    if (!clean) return { error: { message: 'Geçerli bir e-posta adresi girin.' } };
+    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/hesap` : undefined;
+    const { data, error } = await supabase.auth.resetPasswordForEmail(clean, redirectTo ? { redirectTo } : undefined);
+    if (error) return { error };
+    return { data, error: null };
+  };
+
+  const applyForRole = async (roleCode) => {
+    const res = await requestRoleApplication(roleCode, user);
+    if (!res.error) await refreshRoles(user);
+    return res;
+  };
+
+  const switchDemoRole = async (role) => {
+    if (user.isDemo) {
+      const next = {
+        ...user,
+        role,
+        id: role === 'provider' ? 'demo-provider-1' : 'demo-customer-1',
+        full_name: role === 'provider' ? 'Mimar Oğuz Uzun' : 'Misafir Müşteri',
+        trade: role === 'provider' ? (user.trade || 'İç Mimar & Tadilat') : user.trade,
+      };
+      setUser(next);
+      try { localStorage.setItem(DEMO_USER_KEY, JSON.stringify(next)); } catch {}
+      await refreshRoles(next);
+      return { data: next, error: null };
+    }
+    if (!supabase) return { error: { message: 'Supabase yapılandırılmamış.' } };
+    try {
+      const { error } = await supabase.rpc('set_primary_role', { p_role_code: role });
+      if (error) return { error };
+      const next = { ...user, role };
+      setUser(next);
+      await refreshRoles(next);
+      return { data: { role }, error: null };
+    } catch (err) {
+      return { error: { message: err?.message || 'Rol değiştirilemedi.' } };
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        userRoles,
+        loading,
+        schemaHealth,
+        isSupabaseConfigured,
+        signUp,
+        signIn,
+        signOut,
+        updateProfile,
+        updatePassword,
+        resetPassword,
+        applyForRole,
+        refreshRoles,
+        switchDemoRole,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export const useAuth = () => useContext(AuthContext);

@@ -1,0 +1,224 @@
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Search, User } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { startCloudSync } from './lib/cloudSync';
+import ErrorBoundary from './components/ErrorBoundary';
+import Navbar from './components/Navbar';
+import NotificationBell from './components/NotificationBell';
+import WelcomeSplash from './components/WelcomeSplash';
+
+const HomePage = lazy(() => import('./pages/HomePage'));
+const ServicesPage = lazy(() => import('./pages/ServicesPage'));
+const StudioPage = lazy(() => import('./pages/StudioPage'));
+const UstalarPage = lazy(() => import('./pages/UstalarPage'));
+const ListingsPage = lazy(() => import('./pages/ListingsPage'));
+const MessagesPage = lazy(() => import('./pages/MessagesPage'));
+const MarketPage = lazy(() => import('./pages/MarketPage'));
+const AccountPage = lazy(() => import('./pages/AccountPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
+const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage'));
+const IdeasPage = lazy(() => import('./pages/IdeasPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+
+// Temiz üst çubuk: küresel arama + bildirim + profil (örnek tasarımdaki gibi sade)
+function PcTopQuickBar({ isPro, user, pathname }) {
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const isRealUser = Boolean(user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
+  const isHome = pathname === '/';
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const s = q.trim().toLocaleLowerCase('tr-TR');
+    if (!s) { navigate('/lazim-ai'); return; }
+    if (/3b|cad|tasar|oda|plan|röleve|studio/.test(s)) navigate('/studyo');
+    else if (/fikir|ilham|dekorasyon/.test(s)) navigate('/tasarim-fikirleri');
+    else if (/boya|parke|fayans|seramik|nalbur|malzeme|ürün|sipariş|koltuk|mobilya|kanepe/.test(s)) navigate(`/market?q=${encodeURIComponent(q.trim())}`);
+    else if (/çilingir|nakliyat|temizlik|kombi|klima|acil|tesisat|elektrik/.test(s)) navigate('/hizmetler');
+    else if (/mimar|usta/.test(s)) navigate(`/ustalar?q=${encodeURIComponent(q.trim())}`);
+    else navigate(`/market?q=${encodeURIComponent(q.trim())}`);
+    setQ('');
+  };
+
+  return (
+    <div className="pc-topbar">
+      {!isHome ? (
+        <form className="pc-topbar-search" onSubmit={handleSearch}>
+          <Search size={16} color="#8A8378" />
+          <input
+            type="text"
+            placeholder="Ne aramıştınız? (ör. kanepe, boyacı, iç mimar, parke...)"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+          />
+        </form>
+      ) : (
+        <div style={{ fontSize: 12, fontFamily: 'var(--mono)', letterSpacing: '.14em', color: '#8D673D', fontWeight: 700, textTransform: 'uppercase' }}>
+          LAZIM · DİJİTAL VİTRİN &amp; TASARIM PLATFORMU
+        </div>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <NotificationBell role={isPro ? 'provider' : 'customer'} />
+        <button
+          type="button"
+          className="pc-user-pill"
+          onClick={() => navigate(isRealUser ? '/profil' : '/giris')}
+        >
+          <span className="pc-user-av"><User size={14} /></span>
+          <span>{isRealUser ? (user?.full_name || 'Hesabım') : 'Giriş Yap'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Her rolün kendi sekmeleri: diğer rolün sayfasına gelinirse o rolün karşılığına yönlendir
+function RoleRoute({ role, fallback = '/', children }) {
+  const { user } = useAuth();
+  const isPro = user?.role === 'provider' || user?.role === 'architect' || user?.role === 'seller';
+  if ((role === 'provider') !== isPro) return <Navigate to={fallback} replace />;
+  return children;
+}
+
+// Eski bağlantı: /hizmetler?tab=market artık ayrı "Sipariş Ver" sekmesi
+function ServicesRoute() {
+  const [params] = useSearchParams();
+  if (params.get('tab') === 'market') return <Navigate to="/market" replace />;
+  return <ServicesPage />;
+}
+
+function AppShell() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, loading } = useAuth();
+  const isStudio = pathname.startsWith('/studyo');
+  const isPro = user?.role === 'provider' || user?.role === 'architect' || user?.role === 'seller';
+  const [splashOpen, setSplashOpen] = useState(() => {
+    try { return !sessionStorage.getItem('lazim_splash_seen'); } catch { return true; }
+  });
+
+  const dismissSplash = (targetPath = null) => {
+    try { sessionStorage.setItem('lazim_splash_seen', '1'); } catch {}
+    setSplashOpen(false);
+    if (targetPath) navigate(targetPath);
+  };
+
+  const isAuthRoute = ['/giris', '/kayit', '/hesap'].includes(pathname);
+  const isLoggedInRealUser = Boolean(!loading && user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
+  const showSplash = splashOpen && !isAuthRoute;
+
+  useEffect(() => {
+    startCloudSync();
+  }, []);
+
+  // Mobil (iOS/Android) klavye açıldığında alt menüyü gizle ve aktif arama/giriş kutusunu görünür alana hizala
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    let scrollTimer = null;
+    const isTextControl = (el) => {
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag === 'TEXTAREA') return true;
+      if (tag === 'INPUT') {
+        const t = String(el.type || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'file'].includes(t);
+      }
+      return false;
+    };
+    const onFocusIn = (e) => {
+      if (window.innerWidth > 960 || !isTextControl(e.target)) return;
+      document.body.classList.add('lz-kb-open');
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        try {
+          e.target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        } catch {}
+      }, 220);
+    };
+    const onFocusOut = () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        if (!isTextControl(document.activeElement)) {
+          document.body.classList.remove('lz-kb-open');
+        }
+      }, 120);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      clearTimeout(scrollTimer);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      document.body.classList.remove('lz-kb-open');
+    };
+  }, []);
+
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+
+  if (showSplash) {
+    return (
+      <WelcomeSplash
+        autoDismiss={isLoggedInRealUser}
+        onLogin={() => dismissSplash('/giris?mode=login')}
+        onRegister={() => dismissSplash('/kayit')}
+        onGuest={() => dismissSplash(null)}
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className={`shell ${isPro ? 'theme-pro' : 'theme-customer'} ${isStudio ? 'is-studio' : ''}`}>
+      <Navbar />
+      <main className={`main-area ${isStudio ? 'studio-mode' : ''}`}>
+        {!isStudio && <PcTopQuickBar isPro={isPro} user={user} pathname={pathname} />}
+        <Suspense fallback={<div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--ink-2)' }}>Sayfa yükleniyor…</div>}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/studyo" element={<StudioPage />} />
+            <Route path="/ustalar" element={<UstalarPage />} />
+            <Route path="/mesajlar" element={<MessagesPage />} />
+            <Route path="/giris" element={<AccountPage defaultTab="login" />} />
+            <Route path="/kayit" element={<AccountPage defaultTab="register" />} />
+            <Route path="/hesap" element={<AccountPage />} />
+            <Route path="/profil" element={<ProfilePage />} />
+            <Route path="/favoriler" element={<FavoritesPage />} />
+            <Route path="/lazim-ai" element={<AiAssistantPage />} />
+            <Route path="/tasarim-fikirleri" element={<IdeasPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+
+            {/* Hizmet Alan sekmeleri */}
+            <Route path="/hizmetler" element={<RoleRoute role="customer" fallback="/is-havuzu"><ServicesRoute /></RoleRoute>} />
+            <Route path="/ilanlar" element={<RoleRoute role="customer" fallback="/is-havuzu"><ListingsPage /></RoleRoute>} />
+            <Route path="/market" element={<RoleRoute role="customer" fallback="/magazam"><MarketPage view="shop" /></RoleRoute>} />
+            <Route path="/siparislerim" element={<RoleRoute role="customer" fallback="/gelen-siparisler"><MarketPage view="orders" /></RoleRoute>} />
+
+            {/* Hizmet Veren sekmeleri */}
+            <Route path="/is-havuzu" element={<RoleRoute role="provider" fallback="/ilanlar"><ListingsPage providerTab="open" /></RoleRoute>} />
+            <Route path="/verdigim-teklifler" element={<RoleRoute role="provider" fallback="/ilanlar"><ListingsPage providerTab="bids" /></RoleRoute>} />
+            <Route path="/aktif-isler" element={<RoleRoute role="provider" fallback="/ilanlar"><ListingsPage providerTab="sites" /></RoleRoute>} />
+            <Route path="/magazam" element={<RoleRoute role="provider" fallback="/market"><MarketPage view="seller-products" /></RoleRoute>} />
+            <Route path="/gelen-siparisler" element={<RoleRoute role="provider" fallback="/siparislerim"><MarketPage view="seller-orders" /></RoleRoute>} />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
+    </div>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <AppShell />
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}

@@ -1,0 +1,19 @@
+# Bağımlılıklar ve build çıktısı
+node_modules/
+dist/
+.vite/
+
+# Yerel ortam değişkenleri ve gizli anahtarlar (ASLA git'e eklenmez)
+.env
+.env.local
+.env.*.local
+
+# Vercel & editör klasörleri
+.vercel
+.claude
+.DS_Store
+*.log
+
+# Supabase CLI geçici dosyaları ve yerel gizli anahtarlar
+supabase/.temp/
+supabase/.branches/

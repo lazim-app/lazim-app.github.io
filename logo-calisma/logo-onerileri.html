@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lazım — Simge önerileri</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root { --navy: #012652; --orange: #F14B01; --paper: #F4F3F7; --ink: #0E1833; --muted: #5B6380; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+  header { padding: 40px 32px 8px; max-width: 1180px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 30px; letter-spacing: -.02em; }
+  header p { margin: 8px 0 0; color: var(--muted); max-width: 680px; line-height: 1.55; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 32px 60px; display: grid; gap: 28px; }
+  .concept { background: #fff; border-radius: 26px; padding: 26px; box-shadow: 0 20px 50px -34px rgba(1,38,82,.5); border: 1px solid rgba(1,38,82,.07); }
+  .concept > h2 { margin: 0; font-size: 20px; display: flex; gap: 10px; align-items: center; }
+  .concept > h2 span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--navy); color: #fff; font-size: 15px; }
+  .concept > p { margin: 6px 0 18px; color: var(--muted); line-height: 1.5; max-width: 760px; }
+  .row { display: grid; grid-template-columns: 1fr 1.4fr 1.4fr 1.1fr; gap: 14px; }
+  .tile { border-radius: 18px; min-height: 200px; display: grid; place-items: center; padding: 22px; }
+  /* --cut: topun etrafındaki boşluk zemin rengiyle aynı olsun */
+  .tile.light { background: var(--paper); color: var(--navy); --cut: var(--paper); }
+  .tile.dark { background: var(--navy); color: #fff; --cut: var(--navy); }
+  .tile.orange { background: var(--orange); }
+  .solo { width: 128px; height: 128px; }
+  .lockup { display: flex; align-items: center; gap: 14px; }
+  .lockup .mk { width: 70px; height: 70px; flex: none; }
+  .lockup .wm { width: 150px; height: auto; aspect-ratio: 312 / 100; }
+  .apps { display: flex; gap: 14px; align-items: flex-end; }
+  .apps figure { margin: 0; text-align: center; font-size: 11.5px; font-weight: 700; color: #fff; }
+  .apps svg { display: block; margin: 0 auto 7px; filter: drop-shadow(0 10px 18px rgba(0,0,0,.22)); }
+  @media (max-width: 980px) { .row { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<!-- Simgelerde "currentColor" = lacivert parçalar: açık zeminde lacivert, koyu zeminde beyaz olur -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Yazı: yuvarlak geometrik harfler, ı'nın gövdesi turuncu vurgu (çatı yok, nokta yok) -->
+    <symbol id="wordmark" viewBox="0 0 312 100">
+      <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 15V84H50" />
+        <circle cx="88" cy="60" r="24" /><path d="M112 36V84" />
+        <path d="M136 36H174L136 84H176" />
+        <path d="M226 84V54A18 18 0 0 1 262 54V84M262 54A18 18 0 0 1 298 54V84" />
+      </g>
+      <path d="M200 36V84" fill="none" stroke="#F14B01" stroke-width="16" stroke-linecap="round" />
+    </symbol>
+
+    <!-- 1 · CEP: kalın bir cep/kap ve içine düşen turuncu top — "cebinde dursun, lazım olunca hazır" -->
+    <symbol id="m-cep" viewBox="0 0 120 120">
+      <!-- gömlek cebi: düz ağız, sivri yuvarlak dip; top ağızdan yarı yarıya içeri girmiş -->
+      <path d="M24 44H96V72C96 88 80 98 60 104C40 98 24 88 24 72Z" fill="currentColor" />
+      <path d="M24 44H96" stroke="#fff" stroke-opacity=".18" stroke-width="3" />
+      <circle cx="60" cy="38" r="19" fill="#F14B01" stroke="var(--cut, #fff)" stroke-width="5" />
+    </symbol>
+
+    <!-- 2 · FIRILDAK: dört yarım daire kanat, dönüyormuş gibi — "her işe koşan, hep hareket hâlinde" -->
+    <symbol id="m-firildak" viewBox="0 0 120 120">
+      <g transform="translate(60 60)">
+        <path d="M0 0V-44A22 22 0 0 1 0 0Z" fill="#F14B01" />
+        <path d="M0 0H44A22 22 0 0 1 0 0Z" fill="currentColor" />
+        <path d="M0 0V44A22 22 0 0 1 0 0Z" fill="#F14B01" />
+        <path d="M0 0H-44A22 22 0 0 1 0 0Z" fill="currentColor" />
+      </g>
+    </symbol>
+
+    <!-- 3 · HALKA: iç içe geçmiş iki halka — "ihtiyacın ile ustası buluşuyor" -->
+    <clipPath id="halka-ust"><rect x="50" y="24" width="20" height="26" /></clipPath>
+    <symbol id="m-halka" viewBox="0 0 120 120">
+      <circle cx="45" cy="60" r="27" fill="none" stroke="currentColor" stroke-width="15" />
+      <circle cx="75" cy="60" r="27" fill="none" stroke="#F14B01" stroke-width="15" />
+      <!-- üst kesişimde lacivert halka turuncunun üstünden geçer: zincir gibi kenetlenme -->
+      <circle cx="45" cy="60" r="27" fill="none" stroke="currentColor" stroke-width="15" clip-path="url(#halka-ust)" />
+    </symbol>
+
+    <!-- 4 · KIVRIM: iki yarım halkanın oluşturduğu sonsuz akış — "her an yanında" -->
+    <symbol id="m-kivrim" viewBox="0 0 120 120">
+      <path d="M60 60C60 40 46 26 33 26A17 17 0 0 0 33 60H60" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M60 60C60 80 74 94 87 94A17 17 0 0 0 87 60H60" fill="none" stroke="#F14B01" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+  </defs>
+</svg>
+
+<header>
+  <h1>Lazım — simge önerileri</h1>
+  <p>Simgelerde ev yok, harf yok, isim yok: her biri tek başına bir şekil. Renkler senin logonla aynı (lacivert + turuncu). Her öneri dört şekilde gösteriliyor: tek başına, yazıyla yan yana (açık ve koyu zemin) ve telefondaki uygulama simgesi olarak.</p>
+</header>
+
+<main id="concepts"></main>
+
+<script>
+  const CONCEPTS = [
+    { id: 'm-cep', title: 'Cep', text: 'Gömlek cebi ve ağzından içeri giren turuncu top. "Telefonunda bulunsun, lazım olur" sloganının resmi: ihtiyacın cebinde hazır duruyor. Anlamı en güçlü olanı.' },
+    { id: 'm-firildak', title: 'Fırıldak', text: 'Dört yarım daire kanat, dönüyormuş gibi duruyor. Hareket ve hız hissi veriyor: "her işe yetişen". En göz alıcı ve en akılda kalan şekil, küçük boyutta da net. Benim önerim bu.' },
+    { id: 'm-halka', title: 'Halka', text: 'Zincir gibi kenetlenmiş iki halka: biri sen, biri usta. Güven ve bağlantı anlatıyor. Sakin, kurumsal bir duruşu var.' },
+    { id: 'm-kivrim', title: 'Kıvrım', text: 'İki yarım halka birbirine akarak sonsuz bir döngü oluşturuyor: "her an yanında". Akıcı ve modern; gönderdiğin logodaki iki renkli kıvrıma en yakın ruh.' },
+  ];
+  const mk = (id, cls, s) => `<svg class="${cls}" ${s ? `width="${s}" height="${s}"` : ''} viewBox="0 0 120 120" role="img"><use href="#${id}"/></svg>`;
+  // uygulama simgesi: beyaz yuvarlatılmış kare + simge (lacivert parçalar lacivert kalır)
+  const app = (id, s) => `<svg width="${s}" height="${s}" viewBox="0 0 120 120" style="color:#012652;--cut:#fff"><rect width="120" height="120" rx="30" fill="#fff"/><g transform="translate(18 18) scale(.7)"><use href="#${id}"/></g></svg>`;
+  document.getElementById('concepts').innerHTML = CONCEPTS.map((c, i) => `
+    <section class="concept">
+      <h2><span>${i + 1}</span>${c.title}</h2>
+      <p>${c.text}</p>
+      <div class="row">
+        <div class="tile light">${mk(c.id, 'solo')}</div>
+        <div class="tile light"><div class="lockup">${mk(c.id, 'mk')}<svg class="wm" viewBox="0 0 312 100"><use href="#wordmark"/></svg></div></div>
+        <div class="tile dark"><div class="lockup">${mk(c.id, 'mk')}<svg class="wm" viewBox="0 0 312 100"><use href="#wordmark"/></svg></div></div>
+        <div class="tile orange"><div class="apps">
+          <figure>${app(c.id, 72)}Lazım</figure>
+          <figure>${app(c.id, 44)}44 px</figure>
+          <figure>${app(c.id, 26)}26 px</figure>
+        </div></div>
+      </div>
+    </section>`).join('');
+</script>
+</body>
+</html>
