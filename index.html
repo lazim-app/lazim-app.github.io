@@ -13,7 +13,7 @@
         var redirect = sessionStorage.getItem('lazim_spa_redirect');
         if (redirect) {
           sessionStorage.removeItem('lazim_spa_redirect');
-          if (redirect.indexOf('/lazim/') === 0) {
+          if (redirect.indexOf('/') === 0) {
             window.history.replaceState(null, '', redirect);
           }
         }
