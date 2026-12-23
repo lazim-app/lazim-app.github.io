@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#14161B" />
+  <title>Lazım — Ev Tasarım & Usta</title>
+  <link rel="icon" id="favicon" href="assets/lazim-favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/lazim-mark.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://images.unsplash.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+  
+  <link rel="stylesheet" href="studio/studio.css" />
+</head>
+<body class="intro-on">
+<!-- Açılış: Lazım logosu, slogan ve (ilk ziyarette) karşılama -->
+<div class="intro" id="intro" role="dialog" aria-label="Lazım açılış">
+  <img class="intro-wave tl" src="assets/lazim-wave-tl.png" alt="" aria-hidden="true" />
+  <img class="intro-wave br" src="assets/lazim-wave-br.png" alt="" aria-hidden="true" />
+  <div class="intro-center">
+    <img class="intro-logo" src="assets/lazim-logo.png" alt="Lazım" width="900" height="225" />
+    <div class="intro-tag"><i></i><span>Telefonunda Bulunsun, Lazım Olur</span><i></i></div>
+    <div class="intro-welcome">
+      <p>Evini tasarla, odanı 3B stüdyoda dene, doğrulanmış ustalardan teklif al.</p>
+      <div class="intro-feats"><span>3B stüdyo</span><span>Doğrulanmış ustalar</span><span>Şeffaf teklif</span></div>
+      <button class="intro-go" id="intro-go">Başla <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+  <button class="intro-skip" id="intro-skip">Geç</button>
+</div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-mark" id="mark-1"></div>
+      <div><div class="brand-name">Lazım</div><div class="brand-sub">ev · tasarım · usta</div></div>
+    </div>
+    <nav id="side-nav"></nav>
+    <div class="side-card">
+      <h4>Ücretsiz keşif günü</h4>
+      <p>Doğrulanmış ustalarımız bu hafta keşif ücreti almıyor.</p>
+      <button class="btn btn-brand btn-sm" data-act="go" data-arg="ustalar">Usta bul</button>
+    </div>
+    <div class="side-foot"><span>Veriler bu cihazda</span><span><button data-act="intro">Tanıtım</button> · <button data-act="reset">Sıfırla</button></span></div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="brand"><div class="brand-mark" id="mark-2"></div><div class="brand-name">Lazım</div></div>
+      <button class="icon-btn" data-act="go" data-arg="mesajlar" aria-label="Mesajlar" id="top-msg"></button>
+    </div>
+    <div id="view"></div>
+  </main>
+
+  <nav class="tabbar" id="tabbar"></nav>
+</div>
+
+<div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="ral-colors.js"></script>
+<script src="cad-studio.js"></script>
+
+  <script src="studio/studio-ui.js"></script>
+  <script src="studio/studio-bridge.js"></script>
+  <script type="module" src="studio/studio-3d.mjs"></script>
+</body>
+</html>
