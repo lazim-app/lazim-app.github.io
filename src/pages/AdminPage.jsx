@@ -36,7 +36,7 @@ export default function AdminPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!isRealUser || hasAdminRole) load();
+    if (isRealUser && hasAdminRole) load();
     else setLoading(false);
   }, [isRealUser, hasAdminRole, load]);
 
@@ -57,8 +57,8 @@ export default function AdminPage() {
     }
   };
 
-  // Gerçek kullanıcı ama admin değilse kesin erişim reddi
-  if (isRealUser && !hasAdminRole) {
+  // Giriş yapmamış veya admin rolü olmayan tüm kullanıcılar için kesin erişim reddi
+  if (!isRealUser || !hasAdminRole) {
     return (
       <div className="card" style={{ maxWidth: 560, margin: '40px auto', textAlign: 'center', padding: 32 }}>
         <Lock size={34} color="#DC2626" style={{ marginBottom: 10 }} />
@@ -66,7 +66,12 @@ export default function AdminPage() {
         <p style={{ margin: '0 0 18px', fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.55 }}>
           Bu kontrol paneli yalnızca aktif <strong>admin</strong> rolüne sahip LAZIM yöneticilerine açıktır.
         </p>
-        <Link to="/" className="btn btn-brand btn-sm">Ana Sayfaya Dön</Link>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {!isRealUser && (
+            <Link to="/giris" className="btn btn-brand btn-sm">Yönetici Girişi Yap</Link>
+          )}
+          <Link to="/" className={!isRealUser ? 'btn btn-ghost btn-sm' : 'btn btn-brand btn-sm'}>Ana Sayfaya Dön</Link>
+        </div>
       </div>
     );
   }

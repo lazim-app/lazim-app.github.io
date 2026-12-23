@@ -52,8 +52,8 @@ jobs:
           exit-code: '1'
           ignore-unfixed: true
 
-  npm-audit:
-    name: npm audit
+  tests-and-audit:
+    name: Security Tests & npm audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -67,6 +67,9 @@ jobs:
 
       - name: Install dependencies safely
         run: npm ci --ignore-scripts
+
+      - name: Run API security regression tests
+        run: npm test
 
       - name: Check production and dev dependencies
         run: npm audit --audit-level=high

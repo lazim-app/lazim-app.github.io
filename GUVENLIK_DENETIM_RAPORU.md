@@ -11,7 +11,8 @@
 
 1. **Semgrep OSS (`semgrep scan`):** JavaScript, React, OWASP Top 10 ve genel güvenlik kuralları (`p/javascript`, `p/react`, `p/owasp-top-ten`, `p/security-audit`) ile kod içi XSS, enjeksiyon ve güvensiz kalıpları tarar.
 2. **Trivy (`aquasecurity/trivy-action@0.28.0`):** Dosya sisteminde bağımlılık CVE açıkları (`vuln`), sızmış gizli anahtarlar (`secret`) ve yapılandırma hatalarını (`misconfig`) tarar (`HIGH` / `CRITICAL` bulgularda fail eder).
-3. **`npm audit`:** `npm ci --ignore-scripts` ardından `npm audit --audit-level=high` ile paket bağımlılıklarını denetler.
+3. **`npm test` + `npm audit`:** `npm ci --ignore-scripts` ardından `npm test` (API güvenlik regresyon testleri) ve `npm audit --audit-level=high` ile paket bağımlılıklarını denetler.
+4. **Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)):** `npm` ve `github-actions` bağımlılıkları için haftalık otomatik güvenlik güncellemesi taraması yapar.
 
 ---
 
@@ -45,11 +46,11 @@
 - **Durum:** Statik SQL incelemesi geçmiş olsa da yerel/izole PostgreSQL üzerinde gerçek `rls_faz1_verification.sql` çalıştırması henüz yapılmamıştır. Ayrıca mevcut ortamda bağlı `supabase_manisakoop` MCP sunucusu farklı bir projeye (`oyxkxqtgdngfacswqaxw.supabase.co`) bağlı olduğu için LAZIM'ın kendi Supabase projesi (`vjrrcootaeyfsrmzepku.supabase.co`) üzerinde doğrudan danışman sorgusu çalıştırılamamıştır.
 - **Öneri:** Docker/PostgreSQL veya doğrudan LAZIM Supabase projesine bağlı MCP/CLI üzerinden `rls_faz1_verification.sql` testlerinin çalıştırılması ve Supabase Security Advisors kontrolünün yapılması önerilir.
 
-### [DÜŞÜK] `AdminPage.jsx` Demo Modu Görünümü
-- **Konum:** `src/pages/AdminPage.jsx` (satır 39, 61–72), `src/services/adminService.js` (satır 9–27)
-- **Durum:** Gerçek oturum açmış ancak `admin` rolü olmayan kullanıcılar `isRealUser && !hasAdminRole` kontrolü ile kesin olarak engellenmektedir. Giriş yapmamış (demo/misafir) kullanıcılar ise yalnızca tarayıcıdaki yerel demo verilerini (`readLocalDb()`) görür; gerçek Supabase verilerine erişim olmaz.
-- **Öneri:** İsteğe bağlı olarak `/admin` rotası giriş yapmamış kullanıcılar için de doğrudan `/giris` sayfasına yönlendirilebilir.
+### [ÇÖZÜLDÜ — DÜŞÜK] `AdminPage.jsx` Tam Kilitlendi
+- **Konum:** `src/pages/AdminPage.jsx` (satır 38–77)
+- **Uygulanan Çözüm:** `/admin` rotası artık yalnızca gerçek oturum açmış ve aktif `admin` rolüne sahip kullanıcılara açıktır; giriş yapmamış veya admin olmayan tüm ziyaretçiler kilit ekranı ile engellenir.
 
-### [DÜŞÜK] Statik GitHub Pages HTTP Güvenlik Başlıkları
-- **Durum:** GitHub Pages özel sunucu HTTP başlıkları (`Content-Security-Policy`, `X-Frame-Options`, `Referrer-Policy`) tanımlamaya izin vermez.
-- **Öneri:** İleride Cloudflare Pages veya özel reverse-proxy arkasından sunulursa sıkı CSP ve `X-Content-Type-Options: nosniff` başlıkları eklenmelidir.
+### [ÇÖZÜLDÜ — DÜŞÜK] Tarayıcı Güvenlik Politikaları (CSP & Referrer-Policy)
+- **Konum:** `index.html` (satır 27–28)
+- **Uygulanan Çözüm:** `Referrer-Policy: strict-origin-when-cross-origin` ve yalnızca izinli kaynaklara (`self`, Supabase, Google Fonts, Unsplash, `cdn.jsdelivr.net`) izin veren `Content-Security-Policy` meta etiketi eklendi (`object-src 'none'`, `base-uri 'self'`, `form-action 'self'`).
+- **Not:** İleride Cloudflare Pages veya özel reverse-proxy arkasından sunulursa ek HTTP başlıkları (`HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options`) sunucu düzeyinde de eklenebilir.
