@@ -131,7 +131,7 @@ export function createAiChatHandler({
         return res.status(200).json({ ok: true, reply, provider: 'openai', model });
       }
 
-      const model = env.GEMINI_MODEL || 'gemini-2.0-flash';
+      const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
       const contents = messages.map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }],

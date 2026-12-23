@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
   const timer = setTimeout(() => controller.abort(), 20_000);
 
   try {
-    const primaryModel = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash';
+    const primaryModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
     let upstream = await callGeminiModel({
       apiKey,
       model: primaryModel,
@@ -235,10 +235,10 @@ Deno.serve(async (req) => {
       signal: controller.signal,
     });
 
-    if (upstream.status === 404 && primaryModel !== 'gemini-2.0-flash') {
+    if (upstream.status === 404 && primaryModel !== 'gemini-3.8-flash') {
       upstream = await callGeminiModel({
         apiKey,
-        model: 'gemini-2.0-flash',
+        model: 'gemini-3.8-flash',
         systemPrompt,
         messages,
         image,
