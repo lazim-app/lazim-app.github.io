@@ -1,3 +1,5 @@
+import { supabase } from './supabaseClient';
+
 const DEVICE_ID = 'dev-' + Math.random().toString(36).slice(2, 10);
 const rawSetItem = Storage.prototype.setItem;
 
@@ -77,9 +79,25 @@ function mergeChatThreads(remoteThreads, localThreads) {
   return out;
 }
 
+async function getAuthHeaders() {
+  if (!supabase?.auth?.getSession) return null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchWorkspaceRow() {
   try {
-    const res = await fetch('/api/sync', { method: 'GET', headers: { Accept: 'application/json' } });
+    const authHeaders = await getAuthHeaders();
+    if (!authHeaders) return null;
+    const res = await fetch('/api/sync', {
+      method: 'GET',
+      headers: { Accept: 'application/json', ...authHeaders },
+    });
     if (!res.ok) return null;
     const json = await res.json();
     return json?.row || null;
@@ -90,6 +108,8 @@ async function fetchWorkspaceRow() {
 
 async function saveWorkspaceRow(payload) {
   try {
+    const authHeaders = await getAuthHeaders();
+    if (!authHeaders) return { ok: false };
     const localModularDb = mergeModularDb(null, payload.modularDb);
     const localChatThreads = mergeChatThreads(null, payload.chatThreads);
     const nextPayload = {
@@ -99,7 +119,7 @@ async function saveWorkspaceRow(payload) {
     };
     const res = await fetch('/api/sync', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify(nextPayload),
     });
     if (!res.ok) return { ok: false };

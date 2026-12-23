@@ -23,23 +23,22 @@
 | Gizli anahtar (Secret) taraması | `git grep` (JWT, OpenAI, Gemini, GitHub, Supabase `sbp_`, `service_role`) | **PASS** — İzlenen dosyalarda sızmış özel anahtar yok |
 | `postMessage` köken (Origin) kontrolü | `StudioPage.jsx`, `cloudSync.js`, `studio-bridge.js` incelemesi | **PASS** — Tüm alıcılar `ev.origin === window.location.origin` (veya `location.origin`) doğrulaması yapıyor |
 | SPA 404 yönlendirme koruması | `index.html` | **GÜÇLENDİRİLDİ** — Protokol-bağıl URL (`//...`) açıkça engellendi |
+| API güvenlik birim testleri | `npm test` (`tests/api-security.test.mjs`) | **PASS** — 7/7 test geçti (JWT, rate-limit, payload sınırı, prompt izolasyonu) |
 | Üretim derlemesi | `npm run build` | **PASS** — Temiz derleme (exit code 0) |
 
 ---
 
 ## 3. Önceliklendirilmiş Güvenlik Bulguları
 
-### [YÜKSEK] `api/sync.js` — Kimlik Doğrulamasız Okuma/Yazma Uç Noktası
-- **Konum:** `api/sync.js` (satır 13–66)
-- **Durum:** GitHub Pages statik barındırma olduğu için şu an **canlıda pasif** (404 döner).
-- **Risk:** Eğer gelecekte Vercel veya Node sunucusunda yeniden aktif edilirse, istemciden herhangi bir Supabase JWT/oturum doğrulaması istemeden doğrudan sunucudaki `WORKSPACE_SYNC_TOKEN` başlığını ekleyerek `workspaces` satırını okuyup güncelleyebilir.
-- **Öneri:** Vercel/Node üzerinde tekrar kullanılacaksa mutlaka `Authorization: Bearer <jwt>` ile kullanıcı oturumu ve yetkisi sunucuda doğrulanmalı; kullanılmayacaksa `api/sync.js` kaldırılmalıdır.
+### [ÇÖZÜLDÜ — YÜKSEK] `api/sync.js` — Kimlik Doğrulama ve Hız Sınırı Eklendi
+- **Konum:** `api/sync.js`, `api/_lib/apiSecurity.js`, `src/lib/cloudSync.js`
+- **Uygulanan Çözüm:** Tüm `GET`/`POST` isteklerinde Supabase Bearer JWT doğrulaması (`verifySupabaseJwt`), kullanıcı+IP bazlı hız sınırı (60 sn / 60 istek → `429`), 1 MB gövde boyutu sınırı (`413`), katı JSON şema/metot denetimi ve istemcide (`cloudSync.js`) gerçek oturum token'ı olmadan `/api/sync` çağrısı yapmama koruması eklendi.
+- **Not:** Bellek içi hız sınırı sıcak serverless örneklerini korur; çok bölgeli dağıtık ölçekte Redis/Upstash önerilir.
 
-### [YÜKSEK] `api/ai-chat.js` — Kimlik Doğrulama, Hız Sınırı (Rate-Limit) ve Prompt Enjeksiyonu Riski
-- **Konum:** `api/ai-chat.js` (satır 29–61)
-- **Durum:** GitHub Pages üzerinde şu an **canlıda pasif**.
-- **Risk:** Yeniden aktif edilirse oturumsuz/anonim istekler `OPENAI_API_KEY` / `GEMINI_API_KEY` kotasını tüketebilir; ayrıca istemciden gelen `body.catalogContext` alanı (satır 59) doğrudan sistem prompt'una (`buildSystemPrompt`) eklenmektedir.
-- **Öneri:** İstemci JWT doğrulaması, IP/kullanıcı bazlı rate-limit eklenmeli ve `catalogContext` istemciden serbest metin olarak almak yerine sunucu tarafında güvenli kaynaktan üretilmelidir.
+### [ÇÖZÜLDÜ — YÜKSEK] `api/ai-chat.js` — JWT Doğrulama, Rate-Limit ve Prompt İzolasyonu Eklendi
+- **Konum:** `api/ai-chat.js`, `api/_lib/apiSecurity.js`
+- **Uygulanan Çözüm:** Supabase Bearer JWT doğrulaması, kullanıcı+IP bazlı hız sınırı (60 sn / 15 istek → `429`), ve `catalogContext` alanının kontrol karakterleri/kapanış etiketlerinden temizlenerek `<catalog_data>` salt-okunur bloğu içinde sistem kurallarından izole edilmesi sağlandı.
+- **Not:** İstemci tarafında `/api/ai-chat` çağrısı eklenirse `Authorization: Bearer <access_token>` başlığı gönderilmelidir.
 
 ### [ORTA] Supabase Canlı / İzole PostgreSQL RLS Yürütme Testleri Henüz `BLOCKED`
 - **Konum:** `LAZIM_BAGIMSIZ_RLS_GUVENLIK_TEST_RAPORU.md` (satır 5, 37–47)
