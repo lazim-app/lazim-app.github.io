@@ -7,11 +7,17 @@ import {
 import { USTALAR } from '../data/catalogData';
 import { getAllMarketProducts, addToCart } from '../services/marketService';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabaseClient';
 import {
   QUICK_HELP_QUESTIONS,
   resolveAssistantReply,
   normalizeTr,
 } from '../data/lazimAssistantKB';
+import {
+  askLazimAi,
+  buildCatalogContext,
+  compressImageDataUrl,
+} from '../services/aiAssistantService';
 
 const RAL_PALETTE = [
   { code: 'RAL 9010 · Saf Beyaz', hex: '#F4F1EA', tone: 'Ferah & Aydınlık' },
@@ -41,10 +47,10 @@ const INTRO_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
   isIntro: true,
-  meta: 'Yerel Bilgi Tabanı · Akıllı Yönlendirme',
+  meta: 'LAZIM AI · İç Mimar & Danışman',
   content: [
-    'Merhaba! Ben LAZIM Yerel Yardım ve Yönlendirme Asistanıyım.',
-    'Harici bir yapay zekâ API’si olmadan, LAZIM’ın gerçek menüleri, 3B Tasarım Stüdyosu (103 model), 213 RAL kartelası, CAD/BIM, metraj, ürün mağazası, ustalar, mimarlar, teklifler ve sipariş süreçleri hakkında adım adım yol gösterir ve seni doğrudan ilgili ekrana yönlendiririm.',
+    'Merhaba! Ben LAZIM İç Mimarlık ve Tadilat Asistanıyım.',
+    'Odanın fotoğrafını yükleyebilir, renk/dekorasyon fikri sorabilir, yaklaşık tadilat bütçesi hesaplatabilir veya seni doğrudan doğru usta ve 3B Stüdyo araçlarına yönlendirmemi isteyebilirsin. Nasıl bir alan üzerinde çalışıyoruz?',
   ].join('\n\n'),
   actions: [
     { label: '3B Tasarım Stüdyosu', path: '/studyo', primary: true },
@@ -64,36 +70,61 @@ export default function AiAssistantPage() {
   const [messages, setMessages] = useState([INTRO_MESSAGE]);
   const [input, setInput] = useState('');
   const [photoPreview, setPhotoPreview] = useState('');
+  const [photoPayload, setPhotoPayload] = useState(null);
   const [photoAnalysis, setPhotoAnalysis] = useState(null);
+  const [thinking, setThinking] = useState(false);
+  const [aiMode, setAiMode] = useState('ready');
   const [toast, setToast] = useState('');
 
   const isPro = ['provider', 'architect', 'seller'].includes(user?.role);
   const allProducts = useMemo(() => getAllMarketProducts(), []);
   const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
-  const pushLocalReply = (rawText) => {
+  const runAssistantTurn = async (rawText) => {
     const text = String(rawText || '').trim();
-    if (!text) return;
-    const reply = resolveAssistantReply(text, { user });
-    const now = Date.now();
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${now}`, role: 'user', content: text },
-      {
-        id: `a-${now + 1}`,
-        role: 'assistant',
-        content: reply.content,
-        meta: `${reply.topicTitle} · ${reply.badge}`,
-        actions: reply.actions || [],
-      },
-    ]);
+    if (!text || thinking) return;
+
+    const userMsg = { id: `u-${Date.now()}`, role: 'user', content: text };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setThinking(true);
+
+    const attachedImage = photoPayload;
+    if (attachedImage) {
+      setPhotoPayload(null);
+    }
+
+    try {
+      const catalogContext = buildCatalogContext(matchedProducts, matchedProviders);
+      const res = await askLazimAi({
+        messages: nextHistory,
+        catalogContext,
+        image: attachedImage,
+        user,
+        supabaseClient: supabase,
+        fallbackResolver: resolveAssistantReply,
+      });
+      setAiMode(res.mode === 'gemini' ? 'gemini' : 'local');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now() + 1}`,
+          role: 'assistant',
+          content: res.content,
+          meta: res.meta,
+          actions: res.actions || [],
+        },
+      ]);
+    } finally {
+      setThinking(false);
+    }
   };
 
   // Ana sayfa sağ panelden ?q=... ile gelindiyse anında yanıtla
   useEffect(() => {
     if (initialQuery && !initialHandledRef.current) {
       initialHandledRef.current = true;
-      pushLocalReply(initialQuery);
+      runAssistantTurn(initialQuery);
     }
   }, [initialQuery]);
 
@@ -132,9 +163,11 @@ export default function AiAssistantPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const dataUrl = String(reader.result || '');
       setPhotoPreview(dataUrl);
+      const compressed = await compressImageDataUrl(dataUrl);
+      setPhotoPayload(compressed);
       const img = new Image();
       img.onload = () => {
         try {
@@ -181,13 +214,14 @@ export default function AiAssistantPage() {
 
   const sendMessage = (textOverride) => {
     const text = String(textOverride ?? input).trim();
-    if (!text) return;
-    setInput('');
-    pushLocalReply(text);
+    if (!text || thinking) return;
+    if (textOverride === undefined) setInput('');
+    runAssistantTurn(text);
   };
 
   const resetChat = () => {
     setMessages([INTRO_MESSAGE]);
+    setPhotoPayload(null);
   };
 
   return (
@@ -197,10 +231,10 @@ export default function AiAssistantPage() {
       <div className="page-head" style={{ marginBottom: 14 }}>
         <div>
           <span className="badge brand" style={{ marginBottom: 5 }}>
-            <BookOpen size={12} /> LAZIM YEREL REHBER · BİLGİ TABANI &amp; AKILLI YÖNLENDİRME
+            <Sparkles size={12} /> LAZIM AI · {aiMode === 'gemini' ? 'CANLI GEMINI SOHBETİ' : 'AKILLI İÇ MİMAR & REHBER'}
           </span>
-          <h1 style={{ margin: '2px 0' }}>LAZIM Yardım &amp; Yönlendirme Asistanı</h1>
-          <p>API anahtarı gerektirmeyen yerel rehber motoru — tüm LAZIM menüleri, 3B Stüdyo, CAD/BIM, ürünler, ustalar ve siparişler için anında yol gösterir.</p>
+          <h1 style={{ margin: '2px 0' }}>LAZIM AI İç Mimarlık Asistanı</h1>
+          <p>Odanı anlat veya fotoğraf yükle — renk, dekorasyon, bütçe ve doğru usta/ürün eşleşmeleri için doğal sohbet et.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-sm" onClick={resetChat}>
@@ -219,7 +253,7 @@ export default function AiAssistantPage() {
             {messages.map((m) => (
               <div key={m.id} className={`lz-ai-bubble ${m.role === 'user' ? 'is-user' : 'is-bot'}`}>
                 <div className="lz-ai-bhead">
-                  {m.role === 'user' ? 'Sen' : 'LAZIM Rehber'}
+                  {m.role === 'user' ? 'Sen' : 'LAZIM AI'}
                   {m.meta && <small>{m.meta}</small>}
                 </div>
                 <div className="lz-ai-btext">{m.content}</div>
@@ -240,6 +274,14 @@ export default function AiAssistantPage() {
                 )}
               </div>
             ))}
+            {thinking && (
+              <div className="lz-ai-bubble is-bot" aria-live="polite">
+                <div className="lz-ai-bhead">
+                  LAZIM AI <small>Yanıt hazırlanıyor…</small>
+                </div>
+                <div className="lz-ai-btext" style={{ opacity: 0.78 }}>Düşünüyorum…</div>
+              </div>
+            )}
             <div ref={chatEndRef} />
           </div>
 
@@ -263,7 +305,7 @@ export default function AiAssistantPage() {
                   </div>
                 )}
               </div>
-              <button type="button" className="btn btn-sm" onClick={() => { setPhotoPreview(''); setPhotoAnalysis(null); }}>Kaldır</button>
+              <button type="button" className="btn btn-sm" onClick={() => { setPhotoPreview(''); setPhotoPayload(null); setPhotoAnalysis(null); }}>Kaldır</button>
             </div>
           )}
 
@@ -282,11 +324,12 @@ export default function AiAssistantPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Örn: Koltuk nasıl eklerim, RAL boya nerede, mimardan nasıl teklif alırım?"
-              aria-label="LAZIM Rehber sorusu"
+              placeholder="Örn: 22 m² salonum için sıcak ve ferah bir renk + mobilya önerir misin?"
+              aria-label="LAZIM AI sorusu"
+              disabled={thinking}
             />
-            <button type="submit" className="lz-btn-gold" disabled={!input.trim()} style={{ padding: '10px 16px', borderRadius: 12 }}>
-              <Send size={15} /> Sor
+            <button type="submit" className="lz-btn-gold" disabled={!input.trim() || thinking} style={{ padding: '10px 16px', borderRadius: 12 }}>
+              <Send size={15} /> {thinking ? 'Bekle' : 'Sor'}
             </button>
           </form>
         </section>
@@ -365,7 +408,7 @@ export default function AiAssistantPage() {
               <Sparkles size={13} color="#B5854E" /> Nasıl Çalışır?
             </strong>
             <div>
-              Bu asistan harici bir ücretli API kullanmaz; LAZIM’ın yerel bilgi tabanından gerçek menü, 3B model, ürün ve uzman eşleşmeleriyle anında rehberlik sağlar.
+              Soruların güvenli Supabase Edge Function üzerinden Google Gemini modeline iletilir; bağlantı veya anahtar yoksa yerel LAZIM bilgi tabanı kesintisiz devreye girer.
             </div>
           </div>
         </aside>
