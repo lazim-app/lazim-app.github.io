@@ -24,13 +24,14 @@ test('purple Lazım brand logo and mark assets exist and are non-empty', () => {
   }
 });
 
-test('WelcomeSplash contains only the logo with animated purple streaks, zero buttons/slogans, and 2-3s duration', () => {
+test('WelcomeSplash contains only the logo with animated purple streaks, brightening morph, zero buttons/slogans, and smooth duration', () => {
   const splashPath = path.join(rootDir, 'src', 'components', 'WelcomeSplash.jsx');
   const src = fs.readFileSync(splashPath, 'utf8');
 
   assert.ok(src.includes('lazim-splash-logo.png'), 'Must reference lazim-splash-logo.png');
   assert.ok(src.includes('lz-brand-streak-tl'), 'Must include top-left purple light streak');
   assert.ok(src.includes('lz-brand-streak-br'), 'Must include bottom-right purple light streaks');
+  assert.ok(src.includes('lz-brand-morph-bg'), 'Must include brightening morph background behind logo');
   assert.ok(!/<button\b/i.test(src), 'Splash must not contain any buttons');
   assert.ok(!/<h1\b|<p\b/i.test(src), 'Splash must not contain headings or paragraphs');
   assert.ok(!/Hayal Et|Hoş geldin|Atla|Giriş Yap|Kayıt Ol/i.test(src), 'Splash must not contain slogans or welcome copy');
@@ -39,7 +40,7 @@ test('WelcomeSplash contains only the logo with animated purple streaks, zero bu
   const fadeMatch = src.match(/SPLASH_FADE_MS\s*=\s*(\d+)/);
   assert.ok(holdMatch && fadeMatch, 'Must export timing constants');
   const total = Number(holdMatch[1]) + Number(fadeMatch[1]);
-  assert.ok(total >= 2000 && total <= 3000, `Expected 2000-3000ms total splash duration, got ${total}ms`);
+  assert.ok(total >= 2500 && total <= 4500, `Expected 2500-4500ms total splash duration, got ${total}ms`);
 });
 
 test('App.jsx preloads AccountPage, transitions to /giris, and uses lazim_splash_seen guard', () => {

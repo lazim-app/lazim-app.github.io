@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export const SPLASH_HOLD_AND_ANIM_MS = 2150;
-export const SPLASH_FADE_MS = 550;
+export const SPLASH_HOLD_AND_ANIM_MS = 3200;
+export const SPLASH_FADE_MS = 650;
 export const SPLASH_TOTAL_MS = SPLASH_HOLD_AND_ANIM_MS + SPLASH_FADE_MS;
 
 export default function WelcomeSplash({ onBeforeExit, onComplete }) {
@@ -163,7 +163,10 @@ export default function WelcomeSplash({ onBeforeExit, onComplete }) {
         </svg>
       </div>
 
-      {/* Ortada yalnızca orijinal 3B mor logo + beyaz Lazım yazısı */}
+      {/* Koyu mor zeminden beyaz-lila giriş ekranına logonun ARKASINDA açılan akıcı geçiş katmanı */}
+      <div className="lz-brand-morph-bg" aria-hidden="true" />
+
+      {/* Ortada yalnızca orijinal parlak Lazım logosu */}
       <div className="lz-brand-splash-stage">
         <img
           src={`${import.meta.env.BASE_URL}assets/lazim-splash-logo.png`}
@@ -174,9 +177,6 @@ export default function WelcomeSplash({ onBeforeExit, onComplete }) {
           draggable={false}
         />
       </div>
-
-      {/* Koyu mor splash'ten beyaz-lila giriş ekranına yumuşak ışık geçiş perdesi */}
-      <div className="lz-brand-exit-veil" aria-hidden="true" />
     </div>
   );
 }
