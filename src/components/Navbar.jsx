@@ -24,17 +24,13 @@ const CUSTOMER_NAV = [
     { to: '/mesajlar', label: 'Mesajlar', short: 'Mesaj', icon: MessageSquare },
   ] },
   { group: 'TASARIM & PLANLAMA', items: [
-    { to: '/studyo', label: 'Tasarım Stüdyosu', short: 'Tasarla', icon: Compass, pill: 'Yeni', featured: true },
+    { to: '/studyo', label: 'Tasarım Stüdyosu', short: 'Tasarla', icon: Compass, pill: 'Yeni', featured: true, mobile: true },
     { to: '/tasarim-fikirleri', label: 'Tasarım Galerisi', short: 'Galeri', icon: Palette },
   ] },
   { group: 'HİZMETLER', items: [
     { to: '/hizmetler', label: 'Hizmet Çağır', short: 'Hizmet', icon: LayoutGrid, mobile: true },
     { to: '/ustalar', label: 'Ustalar & Mimarlar', short: 'Ustalar', icon: Wrench },
     { to: '/ilanlar', label: 'Teklif Taleplerim', short: 'Taleplerim', icon: FileText, badge: 'quotes', mobile: true },
-  ] },
-  { group: 'ALIŞVERİŞ', items: [
-    { to: '/market', label: 'Ürün Mağazası', short: 'Mağaza', icon: ShoppingCart, badge: 'cart', mobile: true },
-    { to: '/siparislerim', label: 'Siparişlerim', short: 'Siparişlerim', icon: Package, badge: 'myOrders' },
   ] },
 ];
 
@@ -78,7 +74,7 @@ function readBadges(uid) {
 }
 
 export default function Navbar() {
-  const { user, userRoles, signOut } = useAuth();
+  const { user, userRoles, membership, signOut } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [syncSt, setSyncSt] = useState(getSyncStatus);
@@ -140,7 +136,7 @@ export default function Navbar() {
             <div className="lz-lux-nav-title">
               Lazım {isPro && <span className="lz-lux-pro-tag">PRO</span>}
             </div>
-            <div className="lz-lux-nav-sub">Tasarla • Hizmet Bul • Alışveriş Yap</div>
+            <div className="lz-lux-nav-sub">Tasarla • Hizmet Bul • Yönet</div>
           </div>
         </Link>
         {isDrawer && (
@@ -162,14 +158,17 @@ export default function Navbar() {
         onClick={() => setSheetOpen(false)}
       >
         <div className="lz-lux-user-av">
-          <User size={18} />
+          {user?.avatar_url ? (
+            <img src={user.avatar_url} alt={user?.full_name || 'Profil'} style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }} />
+          ) : (
+            <User size={18} />
+          )}
           {isRealUser && <i style={{ background: '#22C55E' }} title="Çevrimiçi" />}
         </div>
         <div className="lz-lux-user-info">
           <strong>{user?.full_name || 'Misafir Kullanıcı'}</strong>
-          <span>
-            <Crown size={11} color="#7C3AED" />
-            {isRealUser ? (isPro ? 'Doğrulanmış Uzman' : 'Premium Üye') : 'Giriş Yap / Kayıt Ol'}
+          <span className="lz-lux-user-tier">
+            {isRealUser ? (membership?.label || 'Standart Üye') : 'Giriş Yap / Kayıt Ol'}
           </span>
         </div>
         <ChevronRight size={16} className="lz-lux-user-chev" />

@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { ILLER } from '../data/catalogData';
 import RegisterWizard from '../components/auth/RegisterWizard';
+import ProfilePage from './ProfilePage';
 
 const ACCOUNT_ROLES = [
   {
@@ -519,71 +520,7 @@ export default function AccountPage({ defaultTab = 'login' }) {
 
   // --- AKTİF GERÇEK KULLANICI GÖRÜNÜMÜ ---
   if (isRealUser) {
-    return (
-      <div>
-        <div className="page-head">
-          <div>
-            <h1>Hesap &amp; Güvenlik Ayarları</h1>
-            <p>Oturum durumunuzu, şifre güvenliğinizi ve hesap tercihlerinizi yönetin.</p>
-          </div>
-          <Link to="/profil" className="btn btn-sm"><User size={15} /> Profilim</Link>
-        </div>
-
-        {notice && (
-          <div className={`auth-banner ${notice.type}`} role="status">
-            {notice.type === 'ok' ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
-            <span>{notice.text}</span>
-          </div>
-        )}
-
-        <div className="grid-2" style={{ alignItems: 'start' }}>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-              <div>
-                <span className="badge ok"><ShieldCheck size={13} /> Doğrulanmış Supabase Oturumu</span>
-                <h2 style={{ margin: '8px 0 4px', fontSize: 20 }}>{user.full_name || 'Kullanıcı'}</h2>
-                <div style={{ fontSize: 13, color: 'var(--ink-2)' }}>{user.email}</div>
-              </div>
-              <span className="badge brand">{ROLE_LABELS[user.role] || user.role}</span>
-            </div>
-
-            <div style={{ padding: 12, borderRadius: 12, background: '#FAF8F4', border: '1px solid var(--line)', fontSize: 13, display: 'grid', gap: 6 }}>
-              <div><strong>Hesap Kimliği:</strong> <span style={{ fontFamily: 'var(--mono)' }}>…{String(user.id).slice(-8)}</span></div>
-              <div><strong>Konum:</strong> {user.district ? `${user.district}, ` : ''}{user.city || 'Belirtilmedi'}</div>
-              <div><strong>Doğrulama:</strong> {user.verified ? 'Doğrulanmış Profesyonel Hesap' : 'Standart Hesap'}</div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-brand btn-sm" onClick={() => navigate('/profil')}>
-                <User size={14} /> Profil &amp; Rollerimi Yönet
-              </button>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={handleSignOut} style={{ color: '#B91C1C', borderColor: '#FECACA' }}>
-                <LogOut size={14} /> Güvenli Çıkış Yap
-              </button>
-            </div>
-          </div>
-
-          <div className="card">
-            <h3 style={{ margin: '0 0 12px', fontSize: 17, display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Lock size={16} color="#F2542D" /> Şifre Güncelle
-            </h3>
-            <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="field">
-                <label>Yeni Şifre</label>
-                <input type="password" minLength={6} required placeholder="En az 6 karakter" value={newPass} onChange={e => setNewPass(e.target.value)} />
-              </div>
-              <div className="field">
-                <label>Yeni Şifre (Tekrar)</label>
-                <input type="password" minLength={6} required placeholder="Yeni şifreyi tekrar yazın" value={newPass2} onChange={e => setNewPass2(e.target.value)} />
-              </div>
-              <button type="submit" className="btn btn-dark btn-sm" disabled={busy} style={{ alignSelf: 'flex-start' }}>
-                <KeyRound size={14} /> Şifreyi Güncelle
-              </button>
-            </form>
-          </div>
-        </div>
-      </div>
-    );
+    return <ProfilePage initialTab="security" />;
   }
 
   // --- YENİ BEYAZ & AÇIK LİLA LAZIM GİRİŞ / KAYIT EKRANI ---

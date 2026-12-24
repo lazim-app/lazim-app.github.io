@@ -32,6 +32,28 @@ function readDemoUser() {
   }
 }
 
+function deriveMembership(profile) {
+  // Yalnızca veritabanından gelen gerçek abonelik alanı aktifse yükseltilmiş plan gösterilir.
+  // Abonelik tablosu/alanı yoksa veya standartsa her zaman 'Standart Üye' döner.
+  const rawTier = String(profile?.subscription_tier || profile?.membership_tier || '').trim().toLowerCase();
+  const status = String(profile?.subscription_status || '').trim().toLowerCase();
+  if (rawTier && rawTier !== 'standard' && rawTier !== 'free' && status === 'active') {
+    const labelMap = { pro: 'Pro Üye', business: 'Kurumsal Üye', enterprise: 'Kurumsal Üye' };
+    return {
+      tier: rawTier,
+      label: labelMap[rawTier] || 'Standart Üye',
+      isPaid: Boolean(labelMap[rawTier]),
+      source: 'supabase',
+    };
+  }
+  return {
+    tier: 'standard',
+    label: 'Standart Üye',
+    isPaid: false,
+    source: 'default',
+  };
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(readDemoUser);
   const [userRoles, setUserRoles] = useState([
@@ -317,11 +339,14 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const membership = deriveMembership(user);
+
   return (
     <AuthContext.Provider
       value={{
         user,
         userRoles,
+        membership,
         loading,
         schemaHealth,
         isSupabaseConfigured,

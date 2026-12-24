@@ -25,7 +25,7 @@ const HERO_SLIDES = [
     titleTop: 'Hayal Et. Tasarla.',
     titleGold: 'Lazım',
     titleRest: 'ile Gerçekleştir.',
-    sub: 'Modern yaşam alanlarınız için tasarım, alışveriş ve belgeli uzmanları birleştiren tek platform.',
+    sub: 'Modern yaşam alanlarınız için tasarım, 3B planlama ve belgeli uzmanları birleştiren tek platform.',
     cta: 'Keşfet',
     to: '/studyo',
     photo: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=80',
@@ -50,25 +50,15 @@ const HERO_SLIDES = [
     to: '/ustalar',
     photo: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1600&q=80',
   },
-  {
-    eyebrow: 'KURUMSAL YAPI MARKETİ',
-    titleTop: 'Tasarımına Uygun',
-    titleGold: 'Ürün & Malzemeler',
-    titleRest: 'Kapında.',
-    sub: 'Mobilya, boya, parke, seramik ve aydınlatma ürünlerini doğrudan LAZIM Market güvencesiyle sipariş et.',
-    cta: 'Mağazaya Git',
-    to: '/market',
-    photo: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1600&q=80',
-  },
 ];
 
 const POPULAR_CATEGORIES = [
-  { label: 'Mobilya', icon: Armchair, to: '/market?q=kanepe' },
+  { label: 'Mobilya', icon: Armchair, to: '/tasarim-fikirleri' },
   { label: 'Dekorasyon', icon: Palette, to: '/tasarim-fikirleri' },
-  { label: 'Aydınlatma', icon: Lamp, to: '/market?q=avize' },
+  { label: 'Aydınlatma', icon: Lamp, to: '/tasarim-fikirleri' },
   { label: 'Mutfak', icon: UtensilsCrossed, to: '/studyo?room=Mutfak' },
   { label: 'Banyo', icon: Bath, to: '/studyo?room=Banyo' },
-  { label: 'Zemin', icon: Layers, to: '/market?q=parke' },
+  { label: 'Zemin', icon: Layers, to: '/hizmetler' },
   { label: 'Boya', icon: Paintbrush, to: '/studyo?tab=photo' },
   { label: 'Hizmetler', icon: Wrench, to: '/hizmetler' },
 ];
@@ -275,49 +265,7 @@ export default function CustomerHomeView({ user, projects = [] }) {
             </div>
           </section>
 
-          {/* 4. POPÜLER ÜRÜNLER VE MAĞAZALAR */}
-          <section className="lz-dark-sec">
-            <div className="lz-dark-sec-head">
-              <h2>Popüler Ürünler ve Mağazalar</h2>
-              <Link to="/market" className="lz-dark-sec-link">
-                Mağazaya Git <ArrowRight size={13} />
-              </Link>
-            </div>
-            <div className="lz-prod-grid">
-              {featuredProducts.map((p) => (
-                <article
-                  key={p.id}
-                  className="lz-prod-card lz-dark-prod-card"
-                  onClick={() => navigate(`/market?q=${encodeURIComponent(p.name.split(' ')[0])}`)}
-                >
-                  <div className="lz-prod-media" style={{ background: p.grad || 'linear-gradient(135deg,#251047,#7C3AED)' }}>
-                    <span className="lz-prod-emoji">{p.emoji || '📦'}</span>
-                    {p.badge && <span className="lz-prod-badge">{p.badge}</span>}
-                  </div>
-                  <div className="lz-prod-body">
-                    <div className="lz-prod-seller">{p.seller} · {p.city}</div>
-                    <strong className="lz-prod-name">{p.name}</strong>
-                    <div className="lz-prod-foot">
-                      <div>
-                        <div className="lz-prod-price">{Number(p.price || 0).toLocaleString('tr-TR')} ₺</div>
-                        <small className="lz-dark-muted">{p.delivery}</small>
-                      </div>
-                      <button
-                        type="button"
-                        className="lz-prod-add lz-dark-add-btn"
-                        aria-label={`${p.name} sepete ekle`}
-                        onClick={(e) => quickAddCart(p, e)}
-                      >
-                        <ShoppingCart size={13} /> Ekle
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          {/* 5. ÖNE ÇIKAN USTALAR VE MİMARLAR */}
+          {/* 4. ÖNE ÇIKAN USTALAR VE MİMARLAR */}
           <section className="lz-dark-sec">
             <div className="lz-dark-sec-head">
               <h2>Öne Çıkan Ustalar ve Mimarlar</h2>
@@ -438,7 +386,7 @@ export default function CustomerHomeView({ user, projects = [] }) {
               <ShieldCheck size={22} color="#FFFFFF" />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <strong>Güvenli Alışveriş</strong>
+              <strong>Güvenli Hizmet &amp; Havuz</strong>
               <small>Onaylı ustalar, güvenli ödeme ve 7/24 destek.</small>
             </div>
           </Link>
