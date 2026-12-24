@@ -168,7 +168,7 @@ export default function Navbar() {
         <div className="lz-lux-user-info">
           <strong>{user?.full_name || 'Misafir Kullanıcı'}</strong>
           <span>
-            <Crown size={11} color="#C084FC" />
+            <Crown size={11} color="#7C3AED" />
             {isRealUser ? (isPro ? 'Doğrulanmış Uzman' : 'Premium Üye') : 'Giriş Yap / Kayıt Ol'}
           </span>
         </div>
@@ -251,8 +251,8 @@ export default function Navbar() {
       <header className="mobile-top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" style={{ width: 30, height: 30, borderRadius: 8 }} />
-          <strong style={{ letterSpacing: '.04em', fontSize: 15, color: '#F5ECFF' }}>Lazım {isPro ? 'PRO' : ''}</strong>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: 'rgba(255,255,255,.72)', marginLeft: 2 }}>
+          <strong style={{ letterSpacing: '.04em', fontSize: 15, color: '#2B0862' }}>Lazım {isPro ? 'PRO' : ''}</strong>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: '#5B4B75', marginLeft: 2 }}>
             <i style={{ width: 6, height: 6, borderRadius: '50%', background: syncDot, display: 'inline-block' }} />
             {syncText}
           </span>

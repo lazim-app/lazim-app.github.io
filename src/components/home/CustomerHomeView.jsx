@@ -341,15 +341,15 @@ export default function CustomerHomeView({ user, projects = [] }) {
                         <strong className="lz-dark-pro-name">{u.name}</strong>
                         {u.verified && <ShieldCheck size={14} color="#34D399" style={{ flex: 'none' }} />}
                       </div>
-                      <small style={{ color: '#D8B4FE', fontWeight: 700, fontSize: 11.5 }}>{u.trade}</small>
+                      <small style={{ color: '#6D28D9', fontWeight: 700, fontSize: 11.5 }}>{u.trade}</small>
                     </div>
                   </div>
                   <div className="lz-dark-pro-meta">
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <MapPin size={12} color="#C084FC" /> {u.city}
+                      <MapPin size={12} color="#7C3AED" /> {u.city}
                     </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 800, color: '#F5ECFF' }}>
-                      <Star size={12} fill="#C084FC" color="#C084FC" /> {u.rating} <small style={{ fontWeight: 500, opacity: .78 }}>({u.reviews})</small>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 800, color: '#1A0B33' }}>
+                      <Star size={12} fill="#7C3AED" color="#7C3AED" /> {u.rating} <small style={{ fontWeight: 500, opacity: .78 }}>({u.reviews})</small>
                     </span>
                   </div>
                 </article>
@@ -363,7 +363,7 @@ export default function CustomerHomeView({ user, projects = [] }) {
           {/* 1. LAZIM AI ASİSTANI KARTI */}
           <div className="lz-rail-card lz-rail-ai">
             <div className="lz-rail-ai-head">
-              <div className="lz-rail-ai-ic"><Sparkles size={18} color="#E9D5FF" /></div>
+              <div className="lz-rail-ai-ic"><Sparkles size={18} color="#FFFFFF" /></div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <strong>Lazım AI Asistanı</strong>
                 <small>Her konuda yanınızda!</small>
@@ -409,7 +409,7 @@ export default function CustomerHomeView({ user, projects = [] }) {
           {/* 2. DEVAM EDEN PROJELERİM KARTI */}
           <div className="lz-rail-card lz-rail-proj">
             <div className="lz-dark-sec-head" style={{ marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#FFFFFF' }}>Devam Eden Projelerim</h3>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#1A0B33' }}>Devam Eden Projelerim</h3>
               <Link to="/ilanlar" className="lz-dark-sec-link" style={{ fontSize: 11.5 }}>
                 Tümünü Gör <ArrowRight size={12} />
               </Link>

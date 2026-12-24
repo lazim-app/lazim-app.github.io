@@ -58,3 +58,15 @@ test('index.html uses deep purple base background and preloads splash logo', () 
   assert.ok(html.includes('lazim-splash-logo.png'), 'Must preload splash logo');
   assert.ok(html.includes('#15072C'), 'Must set deep purple initial background matching reference');
 });
+
+test('RegisterWizard implements Hizmet Alan, Hizmet Veren, and Tasarımcı multi-step flows', () => {
+  const wizPath = path.join(rootDir, 'src', 'components', 'auth', 'RegisterWizard.jsx');
+  assert.ok(fs.existsSync(wizPath), 'RegisterWizard.jsx must exist');
+  const src = fs.readFileSync(wizPath, 'utf8');
+
+  assert.ok(src.includes('Hizmet Alan Hesabınız Oluşturuldu!'), 'Must include customer completion message');
+  assert.ok(src.includes('Hizmet Veren Hesabınız Oluşturuldu!'), 'Must include provider completion message');
+  assert.ok(src.includes('Tasarımcı Hesabınız Oluşturuldu!'), 'Must include designer completion message');
+  assert.ok(src.includes('Portfolyo'), 'Must include designer portfolio upload');
+  assert.ok(src.includes('Mesleki Yeterlilik'), 'Must include provider required mastery doc');
+});

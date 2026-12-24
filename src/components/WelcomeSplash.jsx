@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export const SPLASH_HOLD_AND_ANIM_MS = 2250;
-export const SPLASH_FADE_MS = 400;
+export const SPLASH_HOLD_AND_ANIM_MS = 2150;
+export const SPLASH_FADE_MS = 550;
 export const SPLASH_TOTAL_MS = SPLASH_HOLD_AND_ANIM_MS + SPLASH_FADE_MS;
 
 export default function WelcomeSplash({ onBeforeExit, onComplete }) {
@@ -174,6 +174,9 @@ export default function WelcomeSplash({ onBeforeExit, onComplete }) {
           draggable={false}
         />
       </div>
+
+      {/* Koyu mor splash'ten beyaz-lila giriş ekranına yumuşak ışık geçiş perdesi */}
+      <div className="lz-brand-exit-veil" aria-hidden="true" />
     </div>
   );
 }

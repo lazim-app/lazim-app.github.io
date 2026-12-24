@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { ILLER } from '../data/catalogData';
+import RegisterWizard from '../components/auth/RegisterWizard';
 
 const ACCOUNT_ROLES = [
   {
@@ -155,6 +156,8 @@ export default function AccountPage({ defaultTab = 'login' }) {
   const [notice, setNotice] = useState(null);
   const [showPass, setShowPass] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [wizardStep, setWizardStep] = useState(0);
+  const [wizardDone, setWizardDone] = useState(false);
   const emailInputRef = useRef(null);
 
   // Giriş formu
@@ -586,7 +589,7 @@ export default function AccountPage({ defaultTab = 'login' }) {
   };
 
   // --- YENİ BEYAZ & AÇIK LİLA LAZIM GİRİŞ / KAYIT EKRANI ---
-  const isWideCard = stage === 'register' && Boolean(selectedRoleMeta);
+  const showTopTabs = stage === 'login' || (stage === 'register' && wizardStep === 0 && !wizardDone);
   return (
     <div className="lz-auth-page">
       {/* Sol üst ve sağ alt akışkan lila ışık dalgaları */}
@@ -635,8 +638,8 @@ export default function AccountPage({ defaultTab = 'login' }) {
         </div>
 
         {/* Buzlu beyaz-lila giriş / kayıt kartı */}
-        <section className={`lz-auth-card ${isWideCard ? 'is-wide' : ''}`}>
-          {stage !== 'reset' && (
+        <section className={`lz-auth-card ${stage === 'register' && wizardStep > 0 && !wizardDone ? 'is-reg-step' : ''}`}>
+          {showTopTabs && (
             <div className="lz-auth-tabs" role="tablist" aria-label="Hesap işlemi">
               <button
                 type="button"
@@ -652,7 +655,7 @@ export default function AccountPage({ defaultTab = 'login' }) {
                 role="tab"
                 aria-selected={stage === 'register'}
                 className={stage === 'register' ? 'on' : ''}
-                onClick={() => { setStage('register'); setRegStep(1); setNotice(null); }}
+                onClick={() => { setStage('register'); setWizardStep(0); setWizardDone(false); setNotice(null); }}
               >
                 Hesap Oluştur
               </button>
@@ -802,393 +805,42 @@ export default function AccountPage({ defaultTab = 'login' }) {
             </div>
           )}
 
-          {/* --- KAYIT OL: ADIM 1A — SADE 4'LÜ ROL LİSTESİ --- */}
-          {stage === 'register' && regStep === 1 && !selectedRoleMeta && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}>
-              <div className="lz-lux-center-head">
-                <h1>Hesap Oluştur</h1>
-                <p>Size en uygun rolü seçerek kaydolun</p>
-              </div>
-
-              <div className="lz-clean-role-list">
-                {ACCOUNT_ROLES.map((r) => {
-                  const Icon = r.icon;
-                  return (
-                    <button
-                      key={r.code}
-                      type="button"
-                      className="lz-clean-role-row"
-                      onClick={() => {
-                        setRegRole(r.code);
-                        setNotice(null);
-                      }}
-                    >
-                      <span className="lz-clean-role-ic">
-                        <Icon size={19} color="#7C3AED" />
-                      </span>
-                      <span className="lz-clean-role-text">
-                        <strong>{r.title}</strong>
-                        <small>{r.subtitle}</small>
-                      </span>
-                      <ChevronRight size={18} color="#7E6B9B" style={{ flex: 'none' }} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* --- KAYIT OL: ADIM 1B — YALNIZCA SEÇİLİ HESAP TÜRÜNÜN TEMİZ KAYIT FORMU --- */}
-          {stage === 'register' && regStep === 1 && selectedRoleMeta && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => { setRegRole(''); setNotice(null); }}
-                >
-                  <ArrowLeft size={14} /> Hesap Türünü Değiştir
-                </button>
-                <span className="badge brand">{selectedRoleMeta.title} · {selectedRoleMeta.badge}</span>
-              </div>
-
-              <div className="lz-role-req-strip">
-                {selectedRoleMeta.docs.map((d) => (
-                  <span key={d} className="lz-role-req-chip">
-                    <Check size={12} color="#B08250" /> {d}
-                  </span>
-                ))}
-              </div>
-
-              {/* TEMEL BİLGİLER */}
-              <div className="lz-form-sec">
-                <div className="lz-form-sec-head">Kimlik &amp; İletişim Bilgileri</div>
-                <div className="grid-2" style={{ gap: 12 }}>
-                  <div className="field">
-                    <label>Ad Soyad *</label>
-                    <input type="text" required autoFocus placeholder="Örn: Oğuz Uzun" value={fullName} onChange={e => setFullName(e.target.value)} />
-                  </div>
-                  <div className="field">
-                    <label>Kullanıcı Adı *</label>
-                    <input type="text" required placeholder="oguz.uzun" value={username} onChange={e => setUsername(e.target.value)} />
-                  </div>
-                </div>
-                <div className="grid-2" style={{ gap: 12 }}>
-                  <div className="field">
-                    <label>E-posta Adresi *</label>
-                    <input type="email" required placeholder="ornek@eposta.com" value={email} onChange={e => setEmail(e.target.value)} />
-                  </div>
-                  <div className="field">
-                    <label>Cep Telefonu (SMS Doğrulaması) *</label>
-                    <input type="tel" required placeholder="05XX XXX XX XX" value={phone} onChange={e => setPhone(e.target.value)} />
-                  </div>
-                </div>
-                <div className="grid-2" style={{ gap: 12 }}>
-                  <div className="field">
-                    <label>Şehir *</label>
-                    <select value={city} onChange={e => setCity(e.target.value)}>
-                      {ILLER.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>İlçe</label>
-                    <input type="text" placeholder="Örn: Kadıköy" value={district} onChange={e => setDistrict(e.target.value)} />
-                  </div>
-                </div>
-                <div className="grid-2" style={{ gap: 12 }}>
-                  <div className="field">
-                    <label>Şifre (En az 6 karakter) *</label>
-                    <div style={{ position: 'relative' }}>
-                      <input
-                        type={showPass ? 'text' : 'password'}
-                        minLength={6}
-                        required
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        style={{ width: '100%', paddingRight: 38 }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPass(v => !v)}
-                        aria-label="Şifreyi göster/gizle"
-                        style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', cursor: 'pointer', color: '#64748B' }}
-                      >
-                        {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
-                      </button>
-                    </div>
-                    {password && (
-                      <div className="lz-pw-meter">
-                        <div className="lz-pw-bars">
-                          {[1, 2, 3].map((lvl) => (
-                            <span key={lvl} style={{ background: pwStrength.score >= lvl ? pwStrength.color : '#E2E8F0' }} />
-                          ))}
-                        </div>
-                        <span className="lz-pw-label" style={{ color: pwStrength.color }}>{pwStrength.label}</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="field">
-                    <label>Şifre (Tekrar) *</label>
-                    <input
-                      type={showPass ? 'text' : 'password'}
-                      minLength={6}
-                      required
-                      placeholder="••••••••"
-                      value={password2}
-                      onChange={e => setPassword2(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* HİZMET UZMANI ÖZEL BİLGİLER & BELGELER */}
-              {selectedRoleMeta.code === 'provider' && (
-                <div className="lz-form-sec">
-                  <div className="lz-form-sec-head">Uzman Kimlik &amp; Resmi Belgeler</div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>T.C. Kimlik Numarası (11 Hane) *</label>
-                      <input type="text" maxLength={11} placeholder="11 haneli TCKN" value={tckn} onChange={e => setTckn(e.target.value.replace(/\D/g, ''))} />
-                    </div>
-                    <div className="field">
-                      <label>Uzmanlık Alanı *</label>
-                      <input type="text" placeholder="Örn: Boya & Badana, Elektrik, Tesisat" value={trade} onChange={e => setTrade(e.target.value)} />
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>Deneyim Yılı (0–70)</label>
-                      <input type="number" min={0} max={70} value={yearsExp} onChange={e => setYearsExp(e.target.value)} />
-                    </div>
-                    <div className="field">
-                      <label>Firma / Atölye Adı (Opsiyonel)</label>
-                      <input type="text" placeholder="Varsa işletme adı" value={companyName} onChange={e => setCompanyName(e.target.value)} />
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label>Açık İkametgâh Adresi *</label>
-                    <textarea rows={2} placeholder="Mahalle, sokak, bina no, ilçe / il" value={residenceAddress} onChange={e => setResidenceAddress(e.target.value)} />
-                  </div>
-                  <FileUploadField label="e-Devlet Adli Sicil Kaydı" required file={docCriminal} onSelect={setDocCriminal} hint="Barkodlu e-Devlet PDF veya net fotoğraf" />
-                  <FileUploadField label="İkametgâh (Yerleşim Yeri) Belgesi" required file={docResidence} onSelect={setDocResidence} hint="e-Devlet Yerleşim Yeri Belgesi (PDF / JPG)" />
-                  <FileUploadField label="Ustalık / MYK Mesleki Yeterlilik Belgesi" file={docMastery} onSelect={setDocMastery} hint="Opsiyonel — profilinizde doğrulanmış uzman rozeti kazandırır" />
-                </div>
-              )}
-
-              {/* KURUMSAL MAĞAZA ÖZEL BİLGİLER & BELGELER */}
-              {selectedRoleMeta.code === 'seller' && (
-                <div className="lz-form-sec">
-                  <div className="lz-form-sec-head">Şirket, Vergi &amp; Kurumsal Evraklar</div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>Şirket / Mağaza Ticari Ünvanı *</label>
-                      <input type="text" placeholder="Örn: Uzun Yapı Malzemeleri A.Ş." value={companyName} onChange={e => setCompanyName(e.target.value)} />
-                    </div>
-                    <div className="field">
-                      <label>Ana Ürün Kategorisi *</label>
-                      <select value={sellerCategory} onChange={e => setSellerCategory(e.target.value)}>
-                        <option>Boya &amp; Yapı Malzemeleri</option>
-                        <option>Parke, Seramik &amp; Zemin</option>
-                        <option>Mobilya &amp; Dekorasyon</option>
-                        <option>Aydınlatma &amp; Elektrik</option>
-                        <option>Tesisat, Armatür &amp; Hırdavat</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>Vergi Dairesi *</label>
-                      <input type="text" placeholder="Örn: Kadıköy Vergi Dairesi" value={taxOffice} onChange={e => setTaxOffice(e.target.value)} />
-                    </div>
-                    <div className="field">
-                      <label>Vergi Kimlik No (10 veya 11 Hane) *</label>
-                      <input type="text" maxLength={11} placeholder="VKN veya şahıs TCKN" value={taxNumber} onChange={e => setTaxNumber(e.target.value.replace(/\D/g, ''))} />
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>MERSİS / Ticaret Sicil No</label>
-                      <input type="text" placeholder="Opsiyonel (Şirketler için)" value={mersisNo} onChange={e => setMersisNo(e.target.value)} />
-                    </div>
-                    <div className="field">
-                      <label>Ödeme Hesabı (TR IBAN — 26 Karakter) *</label>
-                      <input type="text" maxLength={32} placeholder="TR00 0000 0000 0000 0000 0000 00" value={iban} onChange={e => setIban(e.target.value.toUpperCase())} />
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label>İşletme / Depo Açık Adresi *</label>
-                    <textarea rows={2} placeholder="Fatura ve kargo çıkış adresi" value={companyAddress} onChange={e => setCompanyAddress(e.target.value)} />
-                  </div>
-                  <FileUploadField label="Güncel Vergi Levhası" required file={docTaxPlate} onSelect={setDocTaxPlate} hint="GİB barkodlu PDF veya net görsel" />
-                  <FileUploadField label="İmza Sirküleri / Oda Faaliyet Belgesi" required file={docSignature} onSelect={setDocSignature} hint="Yetkili doğrulaması için zorunlu" />
-                </div>
-              )}
-
-              {/* MİMARLIK OFİSİ ÖZEL BİLGİLER & BELGELER */}
-              {selectedRoleMeta.code === 'architect' && (
-                <div className="lz-form-sec">
-                  <div className="lz-form-sec-head">Ofis, Oda Sicil &amp; Mesleki Evraklar</div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>Ofis / Tasarım Stüdyosu Adı *</label>
-                      <input type="text" placeholder="Örn: Oğuz Uzun Mimarlık" value={companyName} onChange={e => setCompanyName(e.target.value)} />
-                    </div>
-                    <div className="field">
-                      <label>TMMOB / İçmimarlar Odası Sicil No *</label>
-                      <input type="text" placeholder="Örn: MO-34512" value={chamberNo} onChange={e => setChamberNo(e.target.value)} />
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>Vergi Dairesi *</label>
-                      <input type="text" placeholder="Örn: Beşiktaş V.D." value={taxOffice} onChange={e => setTaxOffice(e.target.value)} />
-                    </div>
-                    <div className="field">
-                      <label>Vergi Numarası *</label>
-                      <input type="text" maxLength={11} placeholder="10 veya 11 hane" value={taxNumber} onChange={e => setTaxNumber(e.target.value.replace(/\D/g, ''))} />
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <div className="field">
-                      <label>Uzmanlık Alanı</label>
-                      <input type="text" placeholder="Örn: Konut İç Mimarisi, 3B Görselleştirme" value={trade} onChange={e => setTrade(e.target.value)} />
-                    </div>
-                    <div className="field">
-                      <label>Portfolyo / Web Sitesi URL</label>
-                      <input type="url" placeholder="https://..." value={portfolioUrl} onChange={e => setPortfolioUrl(e.target.value)} />
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label>Ofis Açık Adresi *</label>
-                    <textarea rows={2} placeholder="Ofis adresi" value={companyAddress} onChange={e => setCompanyAddress(e.target.value)} />
-                  </div>
-                  <FileUploadField label="Güncel Vergi Levhası" required file={docTaxPlate} onSelect={setDocTaxPlate} hint="GİB barkodlu Vergi Levhası" />
-                  <FileUploadField label="Diploma veya Oda Kayıt Belgesi" required file={docDiploma} onSelect={setDocDiploma} hint="TMMOB / İçmimarlar Odası veya mezuniyet belgesi" />
-                </div>
-              )}
-
-              <button type="button" className="lz-btn-gold" onClick={goNextStep} style={{ width: '100%', padding: '13px 22px', borderRadius: 12 }}>
-                SMS Doğrulama &amp; Onay Adımına Geç <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-
-          {/* --- KAYIT OL: ADIM 2 — SMS DOĞRULAMA & YASAL ONAY --- */}
-          {stage === 'register' && regStep === 2 && (
-            <form onSubmit={handleCompleteRegister} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="lz-auth-heading">
-                <h1>Son Adım: Güvenlik Doğrulaması</h1>
-                <p><strong>{selectedRoleMeta?.title}</strong> başvurunuz için cep telefonunuzu doğrulayıp yasal onayları tamamlayın.</p>
-              </div>
-
-              <div className={`lz-verify-card ${smsVerified ? 'verified' : ''}`}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                    <span style={{
-                      width: 38, height: 38, borderRadius: 11, display: 'grid', placeItems: 'center',
-                      background: smsVerified ? '#DCFCE7' : '#FFF1EB', color: smsVerified ? '#059669' : '#F2542D',
-                    }}>
-                      <Smartphone size={18} />
-                    </span>
-                    <div>
-                      <strong style={{ display: 'block', fontSize: 14, color: '#0F172A' }}>1. Cep Telefonu SMS Doğrulaması</strong>
-                      <small style={{ color: '#64748B', fontSize: 12.5 }}>{phone}</small>
-                    </div>
-                  </div>
-                  {smsVerified ? (
-                    <span className="badge ok"><CheckCircle2 size={13} /> Doğrulandı</span>
-                  ) : (
-                    <button type="button" className="btn btn-sm btn-dark" onClick={sendSmsVerification}>
-                      {smsCodeSent ? 'Kodu Yeniden Gönder' : 'Doğrulama Kodu Gönder'}
-                    </button>
-                  )}
-                </div>
-
-                {!smsVerified && smsCodeSent && (
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      placeholder="6 haneli kod"
-                      value={smsInput}
-                      onChange={e => setSmsInput(e.target.value.replace(/\D/g, ''))}
-                      style={{
-                        flex: 1, padding: '10px 14px', borderRadius: 10, border: '1.5px solid #CBD5E1',
-                        fontSize: 16, letterSpacing: '.24em', fontWeight: 800, fontFamily: 'var(--mono)', textAlign: 'center',
-                      }}
-                    />
-                    <button type="button" className="btn btn-ok" onClick={verifySmsCode}>Kodu Onayla</button>
-                  </div>
-                )}
-              </div>
-
-              <div className="lz-verify-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                  <span style={{
-                    width: 38, height: 38, borderRadius: 11, display: 'grid', placeItems: 'center',
-                    background: '#EFF6FF', color: '#2563EB', flex: 'none',
-                  }}>
-                    <Mail size={18} />
-                  </span>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: 14, color: '#0F172A' }}>2. E-posta Doğrulaması ({email})</strong>
-                    <small style={{ color: '#64748B', fontSize: 12.5 }}>
-                      Kaydı tamamladığınızda Supabase güvenlik bağlantısı e-posta kutunuza otomatik iletilir.
-                    </small>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <label className="lz-legal-row">
-                  <input type="checkbox" checked={kvkkAccepted} onChange={e => setKvkkAccepted(e.target.checked)} style={{ marginTop: 2 }} />
-                  <span><strong>KVKK Aydınlatma Metni</strong>’ni okudum; kimlik ve belge bilgilerimin yalnızca hesap güvenliği ve doğrulama amacıyla işlenmesini onaylıyorum.</span>
-                </label>
-                <label className="lz-legal-row">
-                  <input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} style={{ marginTop: 2 }} />
-                  <span><strong>LAZIM Kullanıcı Sözleşmesi</strong> ve 3 Aşamalı Güvenli Havuz kurallarını kabul ediyorum.</span>
-                </label>
-              </div>
-
-              <div className="lz-auth-footer">
-                <button type="button" className="btn btn-sm" onClick={goPrevStep}>
-                  <ArrowLeft size={14} /> Bilgileri Düzenle
-                </button>
-                <button
-                  type="submit"
-                  className="lz-auth-submit"
-                  disabled={busy || !smsVerified || !kvkkAccepted || !termsAccepted}
-                  style={{ width: 'auto', padding: '12px 24px', fontSize: 14.5 }}
-                >
-                  <CheckCircle2 size={16} /> <span>{busy ? 'Hesap oluşturuluyor…' : 'Üyeliği Tamamla'}</span>
-                </button>
-              </div>
-            </form>
+          {/* --- YENİ 3'LÜ ÇOK ADIMLI KAYIT SİHİRBAZI (HİZMET ALAN / HİZMET VEREN / TASARIMCI) --- */}
+          {stage === 'register' && (
+            <RegisterWizard
+              signUp={signUp}
+              busy={busy}
+              setBusy={setBusy}
+              setNotice={setNotice}
+              onStepChange={(s, d) => { setWizardStep(s); setWizardDone(d); }}
+              onDoneNavigate={() => navigate('/')}
+            />
           )}
         </section>
 
         {/* Kart altı yönlendirme satırı */}
-        <div className="lz-auth-bottom">
-          {stage === 'login' ? (
-            <div className="lz-auth-bottom-cta">
-              <span>Hesabın yok mu?</span>
-              <button type="button" onClick={() => { setStage('register'); setRegStep(1); setNotice(null); }}>
-                Hemen oluştur <ArrowRight size={15} />
-              </button>
-            </div>
-          ) : (
-            <div className="lz-auth-bottom-cta">
-              <span>Zaten hesabın var mı?</span>
-              <button type="button" onClick={() => { setStage('login'); setNotice(null); }}>
-                Giriş yap <ArrowRight size={15} />
-              </button>
-            </div>
-          )}
-          <Link to="/" className="lz-auth-guest-link">
-            Misafir olarak keşfet
-          </Link>
-        </div>
+        {!wizardDone && (
+          <div className="lz-auth-bottom">
+            {stage === 'login' ? (
+              <div className="lz-auth-bottom-cta">
+                <span>Hesabın yok mu?</span>
+                <button type="button" onClick={() => { setStage('register'); setWizardStep(0); setWizardDone(false); setNotice(null); }}>
+                  Hemen oluştur <ArrowRight size={15} />
+                </button>
+              </div>
+            ) : (
+              <div className="lz-auth-bottom-cta">
+                <span>Zaten hesabın var mı?</span>
+                <button type="button" onClick={() => { setStage('login'); setNotice(null); }}>
+                  Giriş yap <ArrowRight size={15} />
+                </button>
+              </div>
+            )}
+            <Link to="/" className="lz-auth-guest-link">
+              Misafir olarak keşfet
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );
