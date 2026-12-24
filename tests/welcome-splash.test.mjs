@@ -10,6 +10,7 @@ const rootDir = path.resolve(__dirname, '..');
 test('purple Lazım brand logo and mark assets exist and are non-empty', () => {
   for (const rel of [
     'public/assets/lazim-splash-logo.png',
+    'public/assets/lazim-logo-light.png',
     'public/assets/lazim-mark.png',
     'public/assets/lazim-logo.png',
     'public/assets/lazim-favicon.png',
@@ -41,13 +42,13 @@ test('WelcomeSplash contains only the logo with animated purple streaks, zero bu
   assert.ok(total >= 2000 && total <= 3000, `Expected 2000-3000ms total splash duration, got ${total}ms`);
 });
 
-test('App.jsx preloads AccountPage, transitions to /kayit, and uses lazim_splash_seen guard', () => {
+test('App.jsx preloads AccountPage, transitions to /giris, and uses lazim_splash_seen guard', () => {
   const appPath = path.join(rootDir, 'src', 'App.jsx');
   const src = fs.readFileSync(appPath, 'utf8');
 
   assert.ok(src.includes('lazim_splash_seen'), 'Must guard splash with sessionStorage key');
   assert.ok(src.includes("import('./pages/AccountPage')"), 'Must preload AccountPage during splash');
-  assert.ok(src.includes("navigate('/kayit'"), 'Must transition directly to /kayit');
+  assert.ok(src.includes("navigate('/giris'"), 'Must transition directly to /giris');
 });
 
 test('index.html uses deep purple base background and preloads splash logo', () => {

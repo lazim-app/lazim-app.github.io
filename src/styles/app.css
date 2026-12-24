@@ -5688,30 +5688,30 @@ select.btn option, .select-ctrl option, .field select option {
 
 @keyframes lzBrandLogoShrink {
   0% {
-    transform: scale(1.24);
+    transform: translate3d(0, 0, 0) scale(1.24);
     opacity: 1;
   }
-  18% {
-    transform: scale(1.24);
+  22% {
+    transform: translate3d(0, 0, 0) scale(1.24);
     opacity: 1;
   }
   100% {
-    transform: scale(0.84);
+    transform: translate3d(0, -18vh, 0) scale(0.70);
     opacity: 1;
   }
 }
 
 @keyframes lzBrandLogoShrinkMobile {
   0% {
-    transform: scale(1.16);
+    transform: translate3d(0, 0, 0) scale(1.16);
     opacity: 1;
   }
-  18% {
-    transform: scale(1.16);
+  22% {
+    transform: translate3d(0, 0, 0) scale(1.16);
     opacity: 1;
   }
   100% {
-    transform: scale(0.84);
+    transform: translate3d(0, -21vh, 0) scale(0.72);
     opacity: 1;
   }
 }
@@ -6333,4 +6333,447 @@ select.btn option, .select-ctrl option, .field select option {
 .card > form > input[placeholder*="ara" i]:focus {
   border-color: #C084FC !important;
   box-shadow: 0 0 0 3px rgba(168, 85, 247, .28) !important;
+}
+
+/* =========================================================================
+   YENİ BEYAZ & AÇIK LİLA TAM EKRAN GİRİŞ / KAYIT EKRANI (REFERANSLA BİREBİR)
+   ========================================================================= */
+.shell.is-auth-full {
+  display: block;
+  min-height: 100dvh;
+  background: #FFFFFF;
+}
+.main-area.auth-full-mode {
+  padding: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  min-height: 100dvh;
+}
+
+.lz-auth-page {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 20px calc(32px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(160deg, #FFFFFF 0%, #FCF9FF 54%, #F5ECFF 100%);
+  color: #1A0B33;
+}
+
+.lz-auth-wave {
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+}
+.lz-auth-wave-tl {
+  top: 0;
+  left: 0;
+  width: clamp(220px, 42vw, 520px);
+  height: clamp(140px, 28vh, 300px);
+}
+.lz-auth-wave-br {
+  right: 0;
+  bottom: 0;
+  width: clamp(220px, 44vw, 540px);
+  height: clamp(150px, 30vh, 320px);
+}
+
+.lz-auth-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.lz-auth-logo-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 0 2px;
+  animation: lzAuthLogoSettle 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lz-auth-logo {
+  display: block;
+  width: clamp(148px, 36vw, 192px);
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lz-auth-card {
+  width: 100%;
+  max-width: 410px;
+  padding: 22px 20px 24px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(196, 181, 253, 0.44);
+  box-shadow: 0 24px 60px -24px rgba(91, 33, 182, 0.18), 0 4px 16px -6px rgba(91, 33, 182, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: #1A0B33;
+  animation: lzAuthCardIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+.lz-auth-card.is-wide {
+  max-width: 680px;
+}
+
+/* Segmented Giriş Yap / Hesap Oluştur Çubuğu */
+.lz-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #F6F2FC;
+  border: 1px solid rgba(196, 181, 253, 0.36);
+}
+.lz-auth-tabs button {
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #2E1065;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.lz-auth-tabs button:hover:not(.on) {
+  background: rgba(168, 85, 247, 0.08);
+}
+.lz-auth-tabs button.on {
+  background: linear-gradient(135deg, #7C2AE8 0%, #5B12C2 100%);
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px -10px rgba(91, 18, 194, 0.65);
+}
+
+.lz-auth-login-body,
+.lz-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Yuvarlatılmış giriş alanları */
+.lz-auth-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.lz-auth-input-ic {
+  position: absolute;
+  left: 16px;
+  color: #2E1065;
+  pointer-events: none;
+}
+.lz-auth-input {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px 0 46px;
+  border-radius: 16px;
+  border: 1.5px solid #DDD4EE;
+  background: #F5F2FA;
+  color: #1A0B33 !important;
+  font-size: 15px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.lz-auth-input::placeholder {
+  color: #5B4B75 !important;
+}
+.lz-auth-input:focus {
+  background: #FFFFFF;
+  border-color: #7C3AED;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.16);
+}
+.lz-auth-eye {
+  position: absolute;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: #4C386E;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.lz-auth-eye:hover {
+  background: rgba(124, 58, 237, 0.08);
+  color: #1A0B33;
+}
+
+.lz-auth-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+  font-size: 13.5px;
+}
+.lz-auth-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #1A0B33;
+  font-weight: 500;
+  cursor: pointer;
+}
+.lz-auth-remember input {
+  width: 17px;
+  height: 17px;
+  accent-color: #7C3AED;
+  cursor: pointer;
+}
+.lz-auth-forgot {
+  border: none;
+  background: transparent;
+  color: #6D28D9;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.lz-auth-forgot:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Ana mor gradyan buton */
+.lz-auth-submit {
+  width: 100%;
+  height: 52px;
+  border: none;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #9333EA 0%, #6D28D9 60%, #581C87 100%);
+  color: #FFFFFF !important;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 14px 28px -12px rgba(109, 40, 217, 0.65);
+  transition: transform .14s ease, filter .14s ease, opacity .14s ease;
+}
+.lz-auth-submit:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.lz-auth-submit:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.lz-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #5B4B75;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 2px 0;
+}
+.lz-auth-divider i {
+  flex: 1;
+  height: 1px;
+  background: #E7DFF3;
+}
+
+.lz-auth-socials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.lz-auth-social-btn {
+  height: 50px;
+  border-radius: 16px;
+  border: 1.5px solid #EAE3F5;
+  background: #FFFFFF;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -10px rgba(91, 33, 182, 0.16);
+  transition: border-color .16s ease, transform .14s ease, background .16s ease;
+}
+.lz-auth-social-btn:hover:not(:disabled) {
+  border-color: #C4B5FD;
+  background: #FAF7FF;
+  transform: translateY(-1px);
+}
+
+/* Kart altı yönlendirme */
+.lz-auth-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.lz-auth-bottom-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #1A0B33;
+  font-weight: 500;
+}
+.lz-auth-bottom-cta button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: #6D28D9;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+}
+.lz-auth-bottom-cta button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lz-auth-guest-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #5B4B75;
+}
+.lz-auth-guest-link:hover {
+  color: #4C1D95;
+  text-decoration: underline;
+}
+
+/* Global koyu mor temanın açık renkli giriş/kayıt kartına sızmasını kesin önle */
+.lz-auth-page .lz-lux-center-head h1 {
+  color: #1A0B33 !important;
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+.lz-auth-page .lz-lux-center-head p {
+  color: #5B4B75 !important;
+  margin: 0;
+  font-size: 13.5px;
+}
+.lz-auth-page .field label {
+  color: #2E1065 !important;
+  font-weight: 600;
+}
+.lz-auth-page .field input,
+.lz-auth-page .field select,
+.lz-auth-page .field textarea {
+  background-color: #F5F2FA !important;
+  color: #1A0B33 !important;
+  border: 1.5px solid #DDD4EE !important;
+}
+.lz-auth-page .field input::placeholder,
+.lz-auth-page .field textarea::placeholder {
+  color: #6B5B85 !important;
+}
+.lz-auth-page .field input:focus,
+.lz-auth-page .field select:focus,
+.lz-auth-page .field textarea:focus {
+  background-color: #FFFFFF !important;
+  border-color: #7C3AED !important;
+}
+.lz-auth-page .field select option {
+  background-color: #FFFFFF !important;
+  color: #1A0B33 !important;
+}
+.lz-auth-page .btn {
+  background: #F5F2FA !important;
+  border: 1.5px solid #DDD4EE !important;
+  color: #2E1065 !important;
+}
+.lz-auth-page .btn:hover {
+  background: #EDE7F8 !important;
+  border-color: #A78BFA !important;
+  color: #1A0B33 !important;
+}
+.lz-auth-page .btn-brand {
+  background: linear-gradient(90deg, #9333EA 0%, #6D28D9 100%) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+.lz-auth-page .badge {
+  background: #F3E8FF !important;
+  border: 1px solid #D8B4FE !important;
+  color: #5B21B6 !important;
+}
+.lz-auth-page .lz-clean-role-row {
+  background: #FAF8FF !important;
+  border: 1.5px solid #E5DCF4 !important;
+  color: #1A0B33 !important;
+}
+.lz-auth-page .lz-clean-role-row:hover {
+  background: #F3ECFE !important;
+  border-color: #A78BFA !important;
+}
+.lz-auth-page .lz-clean-role-ic {
+  background: #F3E8FF !important;
+  border: 1px solid #E9D5FF !important;
+}
+.lz-auth-page .lz-clean-role-text strong { color: #1A0B33 !important; }
+.lz-auth-page .lz-clean-role-text small { color: #5B4B75 !important; }
+.lz-auth-page .lz-doc-upload {
+  background: #FAF8FF !important;
+  border-color: #D8CCF0 !important;
+  color: #1A0B33 !important;
+}
+.lz-auth-page .lz-legal-row {
+  color: #2E1065 !important;
+  background: #FAF8FF !important;
+  border: 1px solid #E5DCF4 !important;
+}
+.lz-auth-page .auth-banner.err {
+  background: #FEF2F2 !important;
+  border: 1px solid #FECACA !important;
+  color: #991B1B !important;
+}
+.lz-auth-page .auth-banner.ok {
+  background: #ECFDF5 !important;
+  border: 1px solid #A7F3D0 !important;
+  color: #065F46 !important;
+}
+
+@keyframes lzAuthLogoSettle {
+  from { opacity: 0.72; transform: translate3d(0, 18px, 0) scale(1.06); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes lzAuthCardIn {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (max-width: 480px) {
+  .lz-auth-page {
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .lz-auth-card {
+    padding: 18px 16px 20px;
+    border-radius: 24px;
+  }
+  .lz-auth-logo {
+    width: clamp(138px, 38vw, 170px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lz-auth-logo-wrap,
+  .lz-auth-card {
+    animation: none !important;
+  }
 }

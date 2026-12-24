@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ShieldCheck, LogIn, UserPlus, KeyRound, LogOut, User, CheckCircle2, AlertTriangle,
-  Lock, ChevronDown, ChevronRight, ArrowLeft, Eye, EyeOff, Upload, FileCheck2,
+  Lock, ChevronDown, ChevronRight, ArrowLeft, ArrowRight, Eye, EyeOff, Upload, FileCheck2,
   Briefcase, Store, Compass, Smartphone, Mail, Check, Building2, BadgeCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 import { ILLER } from '../data/catalogData';
 
 const ACCOUNT_ROLES = [
@@ -153,6 +154,8 @@ export default function AccountPage({ defaultTab = 'login' }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [showPass, setShowPass] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const emailInputRef = useRef(null);
 
   // Giriş formu
   const [loginEmail, setLoginEmail] = useState('');
@@ -551,47 +554,110 @@ export default function AccountPage({ defaultTab = 'login' }) {
     );
   }
 
-  // --- LÜKS MİMARİ SPLIT-SCREEN GİRİŞ & KAYIT PLATFORMU ---
-  const heroBg = stage === 'register' ? AUTH_PHOTO_REGISTER : AUTH_PHOTO_LOGIN;
+  const handleOAuthLogin = async (provider) => {
+    setNotice(null);
+    if (!supabase || !isSupabaseConfigured) {
+      setNotice({
+        type: 'err',
+        text: `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş için Supabase bağlantısı ve sağlayıcı ayarları aktif edilmelidir.`,
+      });
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) {
+        setNotice({
+          type: 'err',
+          text: `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş şu an aktif değil. E-posta ile devam edebilirsiniz.`,
+        });
+      }
+    } catch {
+      setNotice({
+        type: 'err',
+        text: `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş başlatılamadı. E-posta ile devam edebilirsiniz.`,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // --- YENİ BEYAZ & AÇIK LİLA LAZIM GİRİŞ / KAYIT EKRANI ---
+  const isWideCard = stage === 'register' && Boolean(selectedRoleMeta);
   return (
-    <div style={{ padding: '4px 0 20px' }}>
-      <div className="lz-lux-auth">
-        {/* SOL TAM BOY MİMARİ FOTOĞRAF PANELİ */}
-        <aside className="lz-lux-photo" style={{ backgroundImage: `url(${heroBg})` }}>
-          <div className="lz-lux-photo-badge">
-            <ShieldCheck size={14} color="#E6C79C" />
-            <span>LAZIM · TASARIM, HİZMET &amp; TİCARET</span>
-          </div>
+    <div className="lz-auth-page">
+      {/* Sol üst ve sağ alt akışkan lila ışık dalgaları */}
+      <svg className="lz-auth-wave lz-auth-wave-tl" viewBox="0 0 420 260" fill="none" aria-hidden="true" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="lzAuthWaveTl1" x1="0" y1="0" x2="360" y2="220" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#A855F7" stopOpacity="0.42" />
+            <stop offset="55%" stopColor="#C084FC" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#F3E8FF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="lzAuthWaveTl2" x1="0" y1="140" x2="320" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#9333EA" stopOpacity="0.30" />
+            <stop offset="100%" stopColor="#E9D5FF" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M-20,0 L340,0 C250,95 135,145 -20,210 Z" fill="url(#lzAuthWaveTl1)" />
+        <path d="M-20,120 C110,95 190,45 270,-10" stroke="url(#lzAuthWaveTl2)" strokeWidth="2.4" />
+      </svg>
 
-          <div className="lz-lux-photo-copy">
-            <h2>
-              {stage === 'register'
-                ? (selectedRoleMeta?.title || 'Hayalindeki Yaşam Alanı İçin Tek Platform')
-                : stage === 'reset'
-                  ? 'Güvenli Hesap Kurtarma'
-                  : 'Hayal Et. Tasarla. LAZIM ile Gerçekleştir.'}
-            </h2>
-            <p>
-              {stage === 'register'
-                ? (selectedRoleMeta?.sla || 'Müşteri, Hizmet Uzmanı, Ürün Satıcısı veya Mimar olarak kurumsal standartlarda hemen yerinizi alın.')
-                : stage === 'reset'
-                  ? 'Kayıtlı e-posta adresinize tek kullanımlık şifre sıfırlama bağlantısı gönderiyoruz.'
-                  : '3B Oda Stüdyosu, Fotoğraftan Yenileme, belgeli ustalar ve kurumsal yapı marketi tek güvenli hesapta.'}
-            </p>
-            <div className="lz-lux-photo-pills">
-              <span><Lock size={12} color="#E6C79C" /> 256-bit SSL</span>
-              <span><ShieldCheck size={12} color="#34D399" /> KVKK Uyumlu</span>
-              <span><BadgeCheck size={12} color="#E6C79C" /> 3 Aşamalı Güvenli Havuz</span>
+      <svg className="lz-auth-wave lz-auth-wave-br" viewBox="0 0 420 260" fill="none" aria-hidden="true" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="lzAuthWaveBr1" x1="420" y1="260" x2="80" y2="40" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#9333EA" stopOpacity="0.40" />
+            <stop offset="52%" stopColor="#C084FC" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#F3E8FF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="lzAuthWaveBr2" x1="120" y1="260" x2="430" y2="80" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#A855F7" stopOpacity="0" />
+            <stop offset="55%" stopColor="#9333EA" stopOpacity="0.46" />
+            <stop offset="100%" stopColor="#D8B4FE" stopOpacity="0.36" />
+          </linearGradient>
+        </defs>
+        <path d="M440,260 L120,260 C235,190 320,140 440,55 Z" fill="url(#lzAuthWaveBr1)" />
+        <path d="M165,265 C270,198 345,152 438,95" stroke="url(#lzAuthWaveBr2)" strokeWidth="2.2" />
+      </svg>
+
+      <div className="lz-auth-inner">
+        {/* Üstte orijinal 3B mor kurdele + koyu mor Lazım logosu */}
+        <div className="lz-auth-logo-wrap">
+          <img
+            src={`${import.meta.env.BASE_URL}assets/lazim-logo-light.png`}
+            alt="Lazım"
+            className="lz-auth-logo"
+            draggable={false}
+          />
+        </div>
+
+        {/* Buzlu beyaz-lila giriş / kayıt kartı */}
+        <section className={`lz-auth-card ${isWideCard ? 'is-wide' : ''}`}>
+          {stage !== 'reset' && (
+            <div className="lz-auth-tabs" role="tablist" aria-label="Hesap işlemi">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stage === 'login'}
+                className={stage === 'login' ? 'on' : ''}
+                onClick={() => { setStage('login'); setNotice(null); }}
+              >
+                Giriş Yap
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stage === 'register'}
+                className={stage === 'register' ? 'on' : ''}
+                onClick={() => { setStage('register'); setRegStep(1); setNotice(null); }}
+              >
+                Hesap Oluştur
+              </button>
             </div>
-          </div>
-        </aside>
-
-        {/* SAĞ TEMİZ MİMARİ FORM PANELİ */}
-        <section className="lz-lux-form">
-          <div className="lz-lux-wordmark">
-            <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" onError={e => { e.currentTarget.style.display = 'none'; }} />
-            <span>Lazım</span>
-          </div>
+          )}
 
           {notice && (
             <div className={`auth-banner ${notice.type}`} role="status" style={{ margin: 0 }}>
@@ -609,86 +675,114 @@ export default function AccountPage({ defaultTab = 'login' }) {
 
           {/* --- GİRİŞ YAP --- */}
           {stage === 'login' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: '100%', maxWidth: 420, margin: '4px auto 0' }}>
-              <div className="lz-lux-center-head">
-                <h1>Hoş Geldiniz</h1>
-                <p>Hesabınıza giriş yapın</p>
-              </div>
-
-              <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-                <div className="lz-lux-input-wrap">
-                  <User size={16} className="lz-lux-input-ic" />
+            <div className="lz-auth-login-body">
+              <form onSubmit={handleLogin} className="lz-auth-form">
+                <div className="lz-auth-input-wrap">
+                  <Mail size={18} className="lz-auth-input-ic" />
                   <input
+                    ref={emailInputRef}
                     type="email"
                     required
-                    autoFocus
-                    className="lz-lux-input"
+                    className="lz-auth-input"
                     placeholder="E-posta adresi"
                     value={loginEmail}
                     onChange={e => setLoginEmail(e.target.value)}
                   />
                 </div>
 
-                <div className="lz-lux-input-wrap">
-                  <Lock size={16} className="lz-lux-input-ic" />
+                <div className="lz-auth-input-wrap">
+                  <Lock size={18} className="lz-auth-input-ic" />
                   <input
                     type={showPass ? 'text' : 'password'}
                     required
-                    className="lz-lux-input"
+                    className="lz-auth-input"
                     placeholder="Şifre"
                     value={loginPass}
                     onChange={e => setLoginPass(e.target.value)}
-                    style={{ paddingRight: 42 }}
+                    style={{ paddingRight: 44 }}
                   />
                   <button
                     type="button"
+                    className="lz-auth-eye"
                     onClick={() => setShowPass(v => !v)}
                     aria-label="Şifreyi göster/gizle"
-                    style={{ position: 'absolute', right: 10, border: 'none', background: 'none', cursor: 'pointer', color: '#8A8378' }}
                   >
-                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: '#6B6F7E' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                    <input type="checkbox" defaultChecked /> Beni hatırla
+                <div className="lz-auth-meta-row">
+                  <label className="lz-auth-remember">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={e => setRememberMe(e.target.checked)}
+                    />
+                    <span>Beni hatırla</span>
                   </label>
                   <button
                     type="button"
+                    className="lz-auth-forgot"
                     onClick={() => { setStage('reset'); setResetEmail(loginEmail); setNotice(null); }}
-                    style={{ border: 'none', background: 'none', color: '#B08250', fontWeight: 700, cursor: 'pointer', padding: 0 }}
                   >
-                    Şifremi Unuttum?
+                    Şifremi unuttum?
                   </button>
                 </div>
 
-                <button type="submit" className="lz-btn-gold" disabled={busy} style={{ width: '100%', padding: '13px 18px', borderRadius: 12 }}>
-                  <LogIn size={16} /> {busy ? 'Giriş yapılıyor…' : 'Giriş Yap'}
+                <button type="submit" className="lz-auth-submit" disabled={busy}>
+                  <span>{busy ? 'Giriş yapılıyor…' : 'Giriş Yap'}</span>
+                  {!busy && <ArrowRight size={18} />}
                 </button>
               </form>
 
-              <div style={{ textAlign: 'center', fontSize: 13.5, color: '#6B6F7E', paddingTop: 10, borderTop: '1px solid #EFEAE1' }}>
-                Hesabınız yok mu?{' '}
+              <div className="lz-auth-divider">
+                <i />
+                <span>veya</span>
+                <i />
+              </div>
+
+              <div className="lz-auth-socials">
                 <button
                   type="button"
-                  onClick={() => { setStage('register'); setRegStep(1); setNotice(null); }}
-                  style={{ border: 'none', background: 'none', color: '#1B1D24', fontWeight: 800, cursor: 'pointer', padding: 0, textDecoration: 'underline', textUnderlineOffset: 3 }}
+                  className="lz-auth-social-btn"
+                  aria-label="Apple ile giriş yap"
+                  onClick={() => handleOAuthLogin('apple')}
+                  disabled={busy}
                 >
-                  Kayıt Ol
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#111111" aria-hidden="true">
+                    <path d="M16.365 1.43c0 1.14-.46 2.2-1.2 2.98-.77.82-2.04 1.45-3.11 1.36-.14-1.1.4-2.25 1.12-3 .78-.82 2.11-1.42 3.19-1.34zM20.5 17.16c-.56 1.28-.83 1.85-1.55 2.97-1.01 1.56-2.43 3.5-4.19 3.52-1.56.02-1.96-1.02-4.08-1.01-2.12.01-2.56 1.03-4.12 1.01-1.76-.02-3.11-1.77-4.12-3.33-2.82-4.35-3.12-9.45-1.38-12.16 1.24-1.92 3.19-3.04 5.03-3.04 1.87 0 3.04 1.03 4.59 1.03 1.5 0 2.41-1.03 4.57-1.03 1.63 0 3.36.89 4.59 2.42-4.04 2.22-3.38 8.01.66 9.62z" />
+                  </svg>
                 </button>
-              </div>
-              <div style={{ textAlign: 'center' }}>
-                <Link to="/" style={{ fontSize: 12.5, color: '#8A8378', fontWeight: 600 }}>
-                  Misafir olarak devam et →
-                </Link>
+                <button
+                  type="button"
+                  className="lz-auth-social-btn"
+                  aria-label="Google ile giriş yap"
+                  onClick={() => handleOAuthLogin('google')}
+                  disabled={busy}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+                    <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="lz-auth-social-btn"
+                  aria-label="E-posta ile devam et"
+                  onClick={() => emailInputRef.current?.focus()}
+                  disabled={busy}
+                >
+                  <Mail size={20} color="#1A0B33" />
+                </button>
               </div>
             </div>
           )}
 
           {/* --- ŞİFRE SIFIRLAMA --- */}
           {stage === 'reset' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%', maxWidth: 420, margin: '4px auto 0' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
               <button type="button" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => { setStage('login'); setNotice(null); }}>
                 <ArrowLeft size={14} /> Giriş Ekranına Dön
               </button>
@@ -697,20 +791,20 @@ export default function AccountPage({ defaultTab = 'login' }) {
                 <p>Kayıtlı e-posta adresinize güvenli şifre yenileme bağlantısı gönderelim.</p>
               </div>
               <form onSubmit={handleReset} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="lz-lux-input-wrap">
-                  <Mail size={16} className="lz-lux-input-ic" />
-                  <input type="email" required autoFocus className="lz-lux-input" placeholder="ornek@eposta.com" value={resetEmail} onChange={e => setResetEmail(e.target.value)} />
+                <div className="lz-auth-input-wrap">
+                  <Mail size={18} className="lz-auth-input-ic" />
+                  <input type="email" required autoFocus className="lz-auth-input" placeholder="ornek@eposta.com" value={resetEmail} onChange={e => setResetEmail(e.target.value)} />
                 </div>
-                <button type="submit" className="lz-btn-gold" disabled={busy} style={{ width: '100%', padding: '12px 18px', borderRadius: 12 }}>
-                  <KeyRound size={15} /> Sıfırlama Bağlantısı Gönder
+                <button type="submit" className="lz-auth-submit" disabled={busy}>
+                  <KeyRound size={16} /> <span>Sıfırlama Bağlantısı Gönder</span>
                 </button>
               </form>
             </div>
           )}
 
-          {/* --- KAYIT OL: ADIM 1A — SADE 4'LÜ ROL LİSTESİ (ROL SEÇİLİNCE SADECE O ROLÜN FORMU GELİR) --- */}
+          {/* --- KAYIT OL: ADIM 1A — SADE 4'LÜ ROL LİSTESİ --- */}
           {stage === 'register' && regStep === 1 && !selectedRoleMeta && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%', maxWidth: 440, margin: '0 auto', flex: 1 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}>
               <div className="lz-lux-center-head">
                 <h1>Hesap Oluştur</h1>
                 <p>Size en uygun rolü seçerek kaydolun</p>
@@ -730,27 +824,16 @@ export default function AccountPage({ defaultTab = 'login' }) {
                       }}
                     >
                       <span className="lz-clean-role-ic">
-                        <Icon size={19} color="#9C7040" />
+                        <Icon size={19} color="#7C3AED" />
                       </span>
                       <span className="lz-clean-role-text">
                         <strong>{r.title}</strong>
                         <small>{r.subtitle}</small>
                       </span>
-                      <ChevronRight size={18} color="#A8A196" style={{ flex: 'none' }} />
+                      <ChevronRight size={18} color="#7E6B9B" style={{ flex: 'none' }} />
                     </button>
                   );
                 })}
-              </div>
-
-              <div style={{ textAlign: 'center', fontSize: 13.5, color: '#6B6F7E', marginTop: 'auto', paddingTop: 14, borderTop: '1px solid #EFEAE1' }}>
-                Zaten hesabın var mı?{' '}
-                <button
-                  type="button"
-                  onClick={() => { setStage('login'); setNotice(null); }}
-                  style={{ border: 'none', background: 'none', color: '#1B1D24', fontWeight: 800, cursor: 'pointer', padding: 0, textDecoration: 'underline', textUnderlineOffset: 3 }}
-                >
-                  Giriş Yap
-                </button>
               </div>
             </div>
           )}
@@ -1074,16 +1157,38 @@ export default function AccountPage({ defaultTab = 'login' }) {
                 </button>
                 <button
                   type="submit"
-                  className="btn btn-brand"
+                  className="lz-auth-submit"
                   disabled={busy || !smsVerified || !kvkkAccepted || !termsAccepted}
-                  style={{ padding: '12px 24px', fontSize: 14.5 }}
+                  style={{ width: 'auto', padding: '12px 24px', fontSize: 14.5 }}
                 >
-                  <CheckCircle2 size={16} /> {busy ? 'Hesap oluşturuluyor…' : 'Üyeliği Tamamla'}
+                  <CheckCircle2 size={16} /> <span>{busy ? 'Hesap oluşturuluyor…' : 'Üyeliği Tamamla'}</span>
                 </button>
               </div>
             </form>
           )}
         </section>
+
+        {/* Kart altı yönlendirme satırı */}
+        <div className="lz-auth-bottom">
+          {stage === 'login' ? (
+            <div className="lz-auth-bottom-cta">
+              <span>Hesabın yok mu?</span>
+              <button type="button" onClick={() => { setStage('register'); setRegStep(1); setNotice(null); }}>
+                Hemen oluştur <ArrowRight size={15} />
+              </button>
+            </div>
+          ) : (
+            <div className="lz-auth-bottom-cta">
+              <span>Zaten hesabın var mı?</span>
+              <button type="button" onClick={() => { setStage('login'); setNotice(null); }}>
+                Giriş yap <ArrowRight size={15} />
+              </button>
+            </div>
+          )}
+          <Link to="/" className="lz-auth-guest-link">
+            Misafir olarak keşfet
+          </Link>
+        </div>
       </div>
     </div>
   );

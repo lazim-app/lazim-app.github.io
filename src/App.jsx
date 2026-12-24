@@ -115,7 +115,7 @@ function AppShell() {
 
   const handleSplashBeforeExit = useCallback(() => {
     if (!isLoggedInRef.current) {
-      navigate('/kayit', { replace: true });
+      navigate('/giris', { replace: true });
     }
   }, [navigate]);
 
@@ -123,6 +123,8 @@ function AppShell() {
     try { sessionStorage.setItem('lazim_splash_seen', '1'); } catch {}
     setSplashOpen(false);
   }, []);
+
+  const isStandaloneAuth = !isLoggedInRealUser && ['/giris', '/kayit', '/hesap'].includes(pathname);
 
   useEffect(() => {
     startCloudSync();
@@ -180,10 +182,10 @@ function AppShell() {
           onComplete={handleSplashComplete}
         />
       )}
-      <div className={`shell ${isPro ? 'theme-pro' : 'theme-customer'} ${isStudio ? 'is-studio' : ''}`}>
-      <Navbar />
-      <main className={`main-area ${isStudio ? 'studio-mode' : ''}`}>
-        {!isStudio && <PcTopQuickBar isPro={isPro} user={user} pathname={pathname} />}
+      <div className={`shell ${isPro ? 'theme-pro' : 'theme-customer'} ${isStudio ? 'is-studio' : ''} ${isStandaloneAuth ? 'is-auth-full' : ''}`}>
+      {!isStandaloneAuth && <Navbar />}
+      <main className={`main-area ${isStudio ? 'studio-mode' : ''} ${isStandaloneAuth ? 'auth-full-mode' : ''}`}>
+        {!isStudio && !isStandaloneAuth && <PcTopQuickBar isPro={isPro} user={user} pathname={pathname} />}
         <Suspense fallback={<div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--ink-2)' }}>Sayfa yükleniyor…</div>}>
           <Routes>
             <Route path="/" element={<HomePage />} />
