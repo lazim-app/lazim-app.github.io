@@ -5571,3 +5571,254 @@ select.btn option, .select-ctrl option, .field select option {
     padding-bottom: 140px !important;
   }
 }
+
+/* =========================================================================
+   LAZIM AÇILIŞ (SPLASH) EKRANI — BEYAZ & AÇIK LİLA + AKICI MOR IŞIKLAR
+   ========================================================================= */
+.lz-brand-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100svh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, #FFFFFF 0%, #FBF8FF 48%, #F3EBFF 100%);
+  opacity: 1;
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+.lz-brand-splash.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lz-brand-splash-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lz-brand-light {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  filter: blur(42px);
+}
+.lz-brand-light-1 {
+  width: min(68vw, 620px);
+  height: min(68vw, 620px);
+  top: -22%;
+  left: -18%;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.28) 0%, rgba(216, 180, 254, 0.34) 42%, rgba(255, 255, 255, 0) 72%);
+  opacity: 0.45;
+  animation: lzLightFlowA 2.45s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
+}
+.lz-brand-light-2 {
+  width: min(74vw, 680px);
+  height: min(74vw, 680px);
+  right: -20%;
+  bottom: -24%;
+  background: radial-gradient(circle, rgba(147, 51, 234, 0.24) 0%, rgba(233, 213, 255, 0.42) 45%, rgba(255, 255, 255, 0) 74%);
+  opacity: 0.42;
+  animation: lzLightFlowB 2.45s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
+}
+.lz-brand-light-3 {
+  width: min(62vw, 460px);
+  height: min(62vw, 460px);
+  top: 50%;
+  left: 50%;
+  background: radial-gradient(circle, rgba(192, 132, 252, 0.30) 0%, rgba(233, 213, 255, 0.18) 46%, rgba(255, 255, 255, 0) 72%);
+  opacity: 0.25;
+  transform: translate(-50%, -50%) scale(0.92);
+  animation: lzLightHaloCenter 2.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lz-brand-sweep {
+  position: absolute;
+  left: -35%;
+  width: 170%;
+  height: clamp(110px, 18vh, 210px);
+  border-radius: 999px;
+  pointer-events: none;
+  filter: blur(26px);
+  will-change: transform, opacity;
+}
+.lz-brand-sweep-a {
+  top: 12%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(192, 132, 252, 0.22) 32%, rgba(167, 139, 250, 0.30) 52%, rgba(233, 213, 255, 0.16) 72%, rgba(255, 255, 255, 0) 100%);
+  transform: rotate(-16deg) translate3d(-26%, 0, 0);
+  opacity: 0;
+  animation: lzLightSweepA 2.35s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+.lz-brand-sweep-b {
+  bottom: 14%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(216, 180, 254, 0.22) 28%, rgba(147, 51, 234, 0.20) 50%, rgba(192, 132, 252, 0.26) 70%, rgba(255, 255, 255, 0) 100%);
+  transform: rotate(-14deg) translate3d(26%, 0, 0);
+  opacity: 0;
+  animation: lzLightSweepB 2.35s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+.lz-brand-splash-stage {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.lz-brand-splash-logo {
+  display: block;
+  width: clamp(190px, 46vw, 260px);
+  max-width: 72vw;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  transform: scale(1.24);
+  opacity: 1;
+  animation: lzBrandLogoShrink 2.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes lzBrandLogoShrink {
+  0% {
+    transform: scale(1.24);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1.24);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.84);
+    opacity: 1;
+  }
+}
+
+@keyframes lzBrandLogoShrinkMobile {
+  0% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.84);
+    opacity: 1;
+  }
+}
+
+@keyframes lzLightFlowA {
+  0% {
+    transform: translate3d(-6%, -6%, 0) scale(0.9);
+    opacity: 0.36;
+  }
+  50% {
+    transform: translate3d(18%, 16%, 0) scale(1.12);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(30%, 24%, 0) scale(1.04);
+    opacity: 0.72;
+  }
+}
+
+@keyframes lzLightFlowB {
+  0% {
+    transform: translate3d(6%, 6%, 0) scale(0.92);
+    opacity: 0.34;
+  }
+  52% {
+    transform: translate3d(-16%, -15%, 0) scale(1.14);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-28%, -22%, 0) scale(1.06);
+    opacity: 0.72;
+  }
+}
+
+@keyframes lzLightHaloCenter {
+  0% {
+    transform: translate(-50%, -50%) scale(0.9);
+    opacity: 0.2;
+  }
+  55% {
+    transform: translate(-50%, -50%) scale(1.24);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.05);
+    opacity: 0.5;
+  }
+}
+
+@keyframes lzLightSweepA {
+  0% {
+    transform: rotate(-16deg) translate3d(-28%, -12%, 0);
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.95;
+  }
+  72% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: rotate(-16deg) translate3d(28%, 14%, 0);
+    opacity: 0.25;
+  }
+}
+
+@keyframes lzLightSweepB {
+  0% {
+    transform: rotate(-14deg) translate3d(28%, 12%, 0);
+    opacity: 0;
+  }
+  34% {
+    opacity: 0.9;
+  }
+  74% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: rotate(-14deg) translate3d(-28%, -14%, 0);
+    opacity: 0.25;
+  }
+}
+
+@media (max-width: 480px) {
+  .lz-brand-splash-logo {
+    transform: scale(1.18);
+    animation-name: lzBrandLogoShrinkMobile;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lz-brand-splash-logo {
+    animation: none !important;
+    transform: scale(0.95) !important;
+  }
+  .lz-brand-light,
+  .lz-brand-sweep {
+    animation: none !important;
+  }
+  .lz-brand-light-1,
+  .lz-brand-light-2 {
+    opacity: 0.55;
+  }
+  .lz-brand-light-3 {
+    opacity: 0.4;
+  }
+  .lz-brand-sweep {
+    opacity: 0.35;
+  }
+}

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, User } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -96,18 +96,33 @@ function AppShell() {
   const isStudio = pathname.startsWith('/studyo');
   const isPro = user?.role === 'provider' || user?.role === 'architect' || user?.role === 'seller';
   const [splashOpen, setSplashOpen] = useState(() => {
+    if (['/giris', '/kayit', '/hesap'].includes(pathname)) return false;
     try { return !sessionStorage.getItem('lazim_splash_seen'); } catch { return true; }
   });
 
-  const dismissSplash = (targetPath = null) => {
+  const isLoggedInRealUser = Boolean(!loading && user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
+  const isLoggedInRef = useRef(isLoggedInRealUser);
+  useEffect(() => {
+    isLoggedInRef.current = isLoggedInRealUser;
+  }, [isLoggedInRealUser]);
+
+  // Splash animasyonu sürerken kayıt ekranını bellekte önceden yükle (sıfır geçiş gecikmesi)
+  useEffect(() => {
+    if (splashOpen) {
+      import('./pages/AccountPage');
+    }
+  }, [splashOpen]);
+
+  const handleSplashBeforeExit = useCallback(() => {
+    if (!isLoggedInRef.current) {
+      navigate('/kayit', { replace: true });
+    }
+  }, [navigate]);
+
+  const handleSplashComplete = useCallback(() => {
     try { sessionStorage.setItem('lazim_splash_seen', '1'); } catch {}
     setSplashOpen(false);
-    if (targetPath) navigate(targetPath);
-  };
-
-  const isAuthRoute = ['/giris', '/kayit', '/hesap'].includes(pathname);
-  const isLoggedInRealUser = Boolean(!loading && user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
-  const showSplash = splashOpen && !isAuthRoute;
+  }, []);
 
   useEffect(() => {
     startCloudSync();
@@ -157,19 +172,14 @@ function AppShell() {
 
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
-  if (showSplash) {
-    return (
-      <WelcomeSplash
-        autoDismiss={isLoggedInRealUser}
-        onLogin={() => dismissSplash('/giris?mode=login')}
-        onRegister={() => dismissSplash('/kayit')}
-        onGuest={() => dismissSplash(null)}
-      />
-    );
-  }
-
   return (
     <>
+      {splashOpen && (
+        <WelcomeSplash
+          onBeforeExit={handleSplashBeforeExit}
+          onComplete={handleSplashComplete}
+        />
+      )}
       <div className={`shell ${isPro ? 'theme-pro' : 'theme-customer'} ${isStudio ? 'is-studio' : ''}`}>
       <Navbar />
       <main className={`main-area ${isStudio ? 'studio-mode' : ''}`}>

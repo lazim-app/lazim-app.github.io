@@ -4,6 +4,7 @@
 import { MODEL_CATALOG, STUDIO_CATEGORIES } from '../components/studio/studioCatalog';
 import { USTALAR } from './catalogData';
 import { getAllMarketProducts } from '../services/marketService';
+import { GREETING_TOPIC, buildOutOfScopeReply } from './lazimAssistantGreeting.js';
 
 export function normalizeTr(text) {
   return String(text || '')
@@ -26,6 +27,7 @@ export const QUICK_HELP_QUESTIONS = [
 
 // Modüler LAZIM Bilgi Tabanı — mevcut menü, rota ve gerçek uygulama özelliklerini esas alır.
 export const ASSISTANT_TOPICS = [
+  GREETING_TOPIC,
   {
     id: 'studio_add_furniture',
     title: '3B Stüdyo’da Mobilya & Koltuk Ekleme',
@@ -450,7 +452,7 @@ export const ASSISTANT_TOPICS = [
 // Yetkisiz veya otomatik işlem taleplerini dürüstçe karşıla
 const ACTION_EXECUTION_PATTERN = /(şifremi değiştir|sifremi degistir|hesabımı sil|hesabimi sil|siparişimi iptal et|siparisimi iptal et|mesaj at|mesaj gönder|teklifi onayla|başkasının|baskasinin|diğer kullanıcı|diger kullanici|admin yap|yetki ver)/i;
 
-export function resolveAssistantReply(rawQuery, { user = null } = {}) {
+export function resolveAssistantReply(rawQuery, { user = null, liveAiUnavailable = false } = {}) {
   const q = normalizeTr(rawQuery);
   const role = user?.role || 'customer';
   const isPro = ['provider', 'architect', 'seller'].includes(role);
@@ -550,24 +552,6 @@ export function resolveAssistantReply(rawQuery, { user = null } = {}) {
     };
   }
 
-  // 4) Kapsam dışı soru -> sahte yapay zekâ cevabı üretmeden dürüst açıklama
-  return {
-    topicTitle: 'LAZIM Yardım Kapsamı',
-    content: [
-      'Bu asistan, harici bir yapay zekâ API’sine bağlı genel amaçlı bir sohbet botu değildir; yalnızca LAZIM uygulaması içindeki gerçek menüler, 3B Tasarım Stüdyosu, CAD/BIM, ürünler, ustalar, teklifler ve siparişler için yerel rehberlik ve yönlendirme sunar.',
-      '',
-      'Şu konulardan birini sorabilir veya alttaki hızlı sorulara tıklayabilirsin:',
-      '• 3B oda tasarımı, koltuk/mobilya ekleme, RAL renkleri, tasarım kaydetme',
-      '• CAD/BIM röleve, metraj ve maliyet hesaplama',
-      '• Usta & mimar bulma, teklif alma, hizmet pazarı, ürün mağazası ve sipariş takibi',
-    ].join('\n'),
-    actions: [
-      { label: '3B Tasarım Stüdyosu', path: '/studyo', primary: true },
-      { label: 'Ustalar & Mimarlar', path: '/ustalar' },
-      isPro
-        ? { label: 'İş Havuzu', path: '/is-havuzu' }
-        : { label: 'Ürün Mağazası', path: '/market' },
-    ],
-    badge: 'Yerel Rehber Motoru',
-  };
+  // 4) Kapsam dışı soru -> dostane LAZIM kapsam yönlendirmesi
+  return buildOutOfScopeReply({ isPro, liveAiUnavailable });
 }

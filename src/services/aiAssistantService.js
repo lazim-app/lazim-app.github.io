@@ -70,6 +70,7 @@ export async function askLazimAi({
   user = null,
   supabaseClient = null,
   fallbackResolver = null,
+  timeoutMs = 15000,
 } = {}) {
   const cleanHistory = (messages || [])
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
@@ -77,16 +78,22 @@ export async function askLazimAi({
     .map((m) => ({ role: m.role, content: m.content.trim() }));
 
   const lastUserText = [...cleanHistory].reverse().find((m) => m.role === 'user')?.content || '';
+  let liveAiUnavailable = false;
 
   if (supabaseClient?.functions?.invoke) {
+    let timer = null;
     try {
-      const { data, error } = await supabaseClient.functions.invoke('lazim-ai-chat', {
+      const invokePromise = supabaseClient.functions.invoke('lazim-ai-chat', {
         body: {
           messages: cleanHistory,
           catalogContext,
           ...(image ? { image } : {}),
         },
       });
+      const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('AI_CLIENT_TIMEOUT')), timeoutMs);
+      });
+      const { data, error } = await Promise.race([invokePromise, timeoutPromise]);
       if (!error && data?.ok && data?.reply) {
         return {
           mode: 'gemini',
@@ -95,17 +102,23 @@ export async function askLazimAi({
           actions: inferSmartActions(lastUserText, data.reply),
         };
       }
+      liveAiUnavailable = true;
     } catch {
-      // Ağ hatası veya yapılandırılmamış Edge Function durumunda yerel bilgi tabanına geç
+      // Ağ hatası, zaman aşımı veya yapılandırılmamış Edge Function durumunda yerel bilgi tabanına geç
+      liveAiUnavailable = true;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
   if (typeof fallbackResolver === 'function') {
-    const localReply = fallbackResolver(lastUserText, { user });
+    const localReply = fallbackResolver(lastUserText, { user, liveAiUnavailable });
     return {
       mode: 'local',
       content: localReply.content,
-      meta: `${localReply.topicTitle} · Yerel Bilgi Tabanı`,
+      meta: liveAiUnavailable
+        ? `${localReply.topicTitle} · Yerel Rehber (Canlı AI Yoğun)`
+        : `${localReply.topicTitle} · Yerel Bilgi Tabanı`,
       actions: localReply.actions || [],
     };
   }

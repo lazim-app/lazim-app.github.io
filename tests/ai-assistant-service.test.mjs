@@ -6,6 +6,11 @@ import {
   buildCatalogContext,
   inferSmartActions,
 } from '../src/services/aiAssistantService.js';
+import {
+  GREETING_TOPIC,
+  isGreetingQuery,
+  buildOutOfScopeReply,
+} from '../src/data/lazimAssistantGreeting.js';
 
 test('buildCatalogContext formats products and providers cleanly', () => {
   const ctx = buildCatalogContext(
@@ -77,4 +82,46 @@ test('askLazimAi falls back cleanly to local KB when Edge Function fails or is u
   assert.equal(res.mode, 'local');
   assert.equal(res.content, 'Yerel rehber yanıtı.');
   assert.equal(res.actions[0].path, '/studyo');
+});
+
+test('greeting helper matches greetings warmly and rejects legacy disclaimer', () => {
+  assert.equal(isGreetingQuery('selam'), true);
+  assert.equal(isGreetingQuery('merhaba nasilsin'), true);
+  assert.equal(isGreetingQuery('salon boya'), false);
+
+  const greetingText = GREETING_TOPIC.answer();
+  assert.ok(greetingText.includes('Merhaba'));
+  assert.ok(!greetingText.includes('harici bir yapay zekâ API’sine bağlı genel amaçlı bir sohbet botu değildir'));
+
+  const outOfScopeBusy = buildOutOfScopeReply({ liveAiUnavailable: true });
+  assert.ok(outOfScopeBusy.content.includes('yoğunluk'));
+  assert.ok(!outOfScopeBusy.content.includes('harici bir yapay zekâ API’sine bağlı genel amaçlı bir sohbet botu değildir'));
+});
+
+test('askLazimAi passes liveAiUnavailable: true to fallbackResolver when Edge Function fails', async () => {
+  let receivedOpts = null;
+  const mockSupabase = {
+    functions: {
+      async invoke() {
+        return { data: { ok: false, code: 'AI_UPSTREAM_ERROR' }, error: null };
+      },
+    },
+  };
+
+  const res = await askLazimAi({
+    messages: [{ role: 'user', content: 'selam' }],
+    supabaseClient: mockSupabase,
+    fallbackResolver: (_q, opts) => {
+      receivedOpts = opts;
+      return {
+        topicTitle: 'LAZIM Yerel Rehber',
+        content: 'Yedek yanıt.',
+        actions: [{ label: '3B Stüdyo', path: '/studyo', primary: true }],
+      };
+    },
+  });
+
+  assert.equal(res.mode, 'local');
+  assert.equal(receivedOpts?.liveAiUnavailable, true);
+  assert.ok(res.meta.includes('Canlı AI Yoğun'));
 });

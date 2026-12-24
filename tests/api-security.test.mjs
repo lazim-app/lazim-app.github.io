@@ -269,3 +269,62 @@ test('buildSystemPrompt omits catalog block when context is empty', () => {
   const prompt = buildSystemPrompt('');
   assert.equal(prompt.includes('<catalog_data>'), false);
 });
+
+test('createAiChatHandler falls back to next Gemini model when first returns 503', async () => {
+  const calledUrls = [];
+  const calledBodies = [];
+  const mockFetch = async (url, opts) => {
+    calledUrls.push(url);
+    calledBodies.push(JSON.parse(opts.body));
+    if (calledUrls.length === 1) {
+      return {
+        ok: false,
+        status: 503,
+        async json() {
+          return { error: { message: 'This model is currently experiencing high demand.' } };
+        },
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          candidates: [{ content: { parts: [{ text: 'Merhaba! Size nasıl yardımcı olabilirim?' }] } }],
+        };
+      },
+    };
+  };
+
+  const handler = createAiChatHandler({
+    createClientImpl: createMockAuthClient(),
+    fetchImpl: mockFetch,
+    env: {
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_ANON_KEY: 'anon-key',
+      GEMINI_API_KEY: 'gemini-test-key',
+    },
+    rateLimiter: createRateLimiter({ windowMs: 60_000, maxRequests: 5 }),
+  });
+
+  const res = createMockRes();
+  await handler(
+    {
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-jwt' },
+      body: { messages: [{ role: 'user', content: 'selam' }] },
+    },
+    res
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.provider, 'gemini');
+  assert.equal(res.body.model, 'gemini-3.8-flash');
+  assert.equal(calledUrls.length, 2);
+  assert.ok(calledUrls[0].includes('gemini-3.5-flash-lite'));
+  assert.ok(calledUrls[1].includes('gemini-3.8-flash'));
+  assert.equal(calledBodies[0].generationConfig.thinkingConfig, undefined);
+  assert.equal(calledBodies[1].generationConfig.thinkingConfig, undefined);
+  assert.equal(res.body.reply, 'Merhaba! Size nasıl yardımcı olabilirim?');
+});

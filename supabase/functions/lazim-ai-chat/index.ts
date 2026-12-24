@@ -8,6 +8,24 @@ const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BASE64_LEN = 1_500_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 20;
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const RETRYABLE_UPSTREAM_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
+const PER_MODEL_TIMEOUT_MS = 8_500;
+
+function sanitizeModelName(raw: string) {
+  return raw
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .replace(/^models\//i, '')
+    .trim();
+}
+
+function getCandidateGeminiModels() {
+  const configured = sanitizeModelName(Deno.env.get('GEMINI_MODEL') || '');
+  const list = configured ? [configured, ...FALLBACK_GEMINI_MODELS] : [DEFAULT_GEMINI_MODEL, ...FALLBACK_GEMINI_MODELS];
+  return [...new Set(list.filter(Boolean))];
+}
 
 const rateBuckets = new Map<string, number[]>();
 
@@ -125,6 +143,14 @@ async function callGeminiModel({
     };
   });
 
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.72,
+    maxOutputTokens: 900,
+  };
+  if (model.startsWith('gemini-2.5-')) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
   return await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
@@ -134,10 +160,7 @@ async function callGeminiModel({
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents,
-        generationConfig: {
-          temperature: 0.72,
-          maxOutputTokens: 900,
-        },
+        generationConfig,
       }),
     }
   );
@@ -221,66 +244,81 @@ Deno.serve(async (req) => {
   }
 
   const systemPrompt = buildSystemPrompt(typeof body.catalogContext === 'string' ? body.catalogContext : '');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20_000);
+  const candidateModels = getCandidateGeminiModels();
+  let lastErrorStatus = 502;
+  let lastErrorCode = 'AI_UPSTREAM_ERROR';
+  let lastErrorMessage = 'Yapay zekâ servisine ulaşılamadı.';
 
-  try {
-    const primaryModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
-    let upstream = await callGeminiModel({
-      apiKey,
-      model: primaryModel,
-      systemPrompt,
-      messages,
-      image,
-      signal: controller.signal,
-    });
+  for (let i = 0; i < candidateModels.length; i++) {
+    const model = candidateModels[i];
+    const maxAttempts = i === 0 ? 2 : 1;
 
-    if (upstream.status === 404 && primaryModel !== 'gemini-3.8-flash') {
-      upstream = await callGeminiModel({
-        apiKey,
-        model: 'gemini-3.8-flash',
-        systemPrompt,
-        messages,
-        image,
-        signal: controller.signal,
-      });
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), PER_MODEL_TIMEOUT_MS);
+
+      try {
+        const upstream = await callGeminiModel({
+          apiKey,
+          model,
+          systemPrompt,
+          messages,
+          image,
+          signal: controller.signal,
+        });
+
+        const data = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) {
+          lastErrorStatus = 502;
+          lastErrorCode = 'AI_UPSTREAM_ERROR';
+          lastErrorMessage = data?.error?.message || `Gemini yanıt hatası (${upstream.status})`;
+          if (i === 0 && attempt === 1 && (upstream.status === 503 || upstream.status === 429)) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            continue;
+          }
+          if (RETRYABLE_UPSTREAM_STATUSES.has(upstream.status)) {
+            break;
+          }
+          return new Response(
+            JSON.stringify({
+              ok: false,
+              code: lastErrorCode,
+              error: lastErrorMessage,
+            }),
+            { status: lastErrorStatus, headers: { ...cors, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const reply = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('').trim();
+        if (!reply) {
+          lastErrorStatus = 502;
+          lastErrorCode = 'AI_EMPTY_REPLY';
+          lastErrorMessage = 'Yapay zekâ boş yanıt döndürdü.';
+          break;
+        }
+
+        return new Response(
+          JSON.stringify({ ok: true, reply, provider: 'gemini', model }),
+          { status: 200, headers: { ...cors, 'Content-Type': 'application/json' } }
+        );
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        lastErrorStatus = isAbort ? 504 : 502;
+        lastErrorCode = isAbort ? 'AI_TIMEOUT' : 'AI_NETWORK_ERROR';
+        lastErrorMessage = isAbort ? 'Yapay zekâ yanıtı zaman aşımına uğradı.' : 'Yapay zekâ servisine ulaşılamadı.';
+        break;
+      } finally {
+        clearTimeout(timer);
+      }
     }
-
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return new Response(
-        JSON.stringify({
-          ok: false,
-          code: 'AI_UPSTREAM_ERROR',
-          error: data?.error?.message || `Gemini yanıt hatası (${upstream.status})`,
-        }),
-        { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const reply = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('').trim();
-    if (!reply) {
-      return new Response(
-        JSON.stringify({ ok: false, code: 'AI_EMPTY_REPLY', error: 'Yapay zekâ boş yanıt döndürdü.' }),
-        { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ ok: true, reply, provider: 'gemini', model: primaryModel }),
-      { status: 200, headers: { ...cors, 'Content-Type': 'application/json' } }
-    );
-  } catch (err) {
-    const isAbort = err instanceof Error && err.name === 'AbortError';
-    return new Response(
-      JSON.stringify({
-        ok: false,
-        code: isAbort ? 'AI_TIMEOUT' : 'AI_NETWORK_ERROR',
-        error: isAbort ? 'Yapay zekâ yanıtı zaman aşımına uğradı.' : 'Yapay zekâ servisine ulaşılamadı.',
-      }),
-      { status: isAbort ? 504 : 502, headers: { ...cors, 'Content-Type': 'application/json' } }
-    );
-  } finally {
-    clearTimeout(timer);
   }
+
+  return new Response(
+    JSON.stringify({
+      ok: false,
+      code: lastErrorCode,
+      error: lastErrorMessage,
+    }),
+    { status: lastErrorStatus, headers: { ...cors, 'Content-Type': 'application/json' } }
+  );
 });

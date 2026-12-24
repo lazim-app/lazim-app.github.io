@@ -9,6 +9,23 @@ import {
 } from './_lib/apiSecurity.js';
 
 const defaultRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 15 });
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const RETRYABLE_UPSTREAM_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
+
+function sanitizeModelName(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .replace(/^models\//i, '')
+    .trim();
+}
+
+function getCandidateGeminiModels(env) {
+  const configured = sanitizeModelName(env.GEMINI_MODEL);
+  const list = configured ? [configured, ...FALLBACK_GEMINI_MODELS] : [DEFAULT_GEMINI_MODEL, ...FALLBACK_GEMINI_MODELS];
+  return [...new Set(list.filter(Boolean))];
+}
 
 export function buildSystemPrompt(catalogContext) {
   const lines = [
@@ -131,37 +148,55 @@ export function createAiChatHandler({
         return res.status(200).json({ ok: true, reply, provider: 'openai', model });
       }
 
-      const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
+      const candidateModels = getCandidateGeminiModels(env);
       const contents = messages.map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }],
       }));
-      const upstream = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents,
-            generationConfig: { temperature: 0.65, maxOutputTokens: 900 },
-          }),
+      let lastErrorCode = 'AI_UPSTREAM_ERROR';
+      let lastErrorMessage = 'Yapay zekâ servisine ulaşılamadı.';
+
+      for (const model of candidateModels) {
+        const generationConfig = { temperature: 0.65, maxOutputTokens: 900 };
+        if (model.startsWith('gemini-2.5-')) {
+          generationConfig.thinkingConfig = { thinkingBudget: 0 };
         }
-      );
-      const data = await upstream.json().catch(() => ({}));
-      if (!upstream.ok) {
-        return res.status(502).json({
-          ok: false,
-          code: 'AI_UPSTREAM_ERROR',
-          error: data?.error?.message || `Gemini yanıt hatası (${upstream.status})`,
-        });
+        const upstream = await fetchImpl(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents,
+              generationConfig,
+            }),
+          }
+        );
+        const data = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) {
+          lastErrorCode = 'AI_UPSTREAM_ERROR';
+          lastErrorMessage = data?.error?.message || `Gemini yanıt hatası (${upstream.status})`;
+          if (RETRYABLE_UPSTREAM_STATUSES.has(upstream.status)) {
+            continue;
+          }
+          break;
+        }
+        const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+        if (!reply) {
+          lastErrorCode = 'AI_EMPTY_REPLY';
+          lastErrorMessage = 'Yapay zekâ boş yanıt döndürdü.';
+          continue;
+        }
+        return res.status(200).json({ ok: true, reply, provider: 'gemini', model });
       }
-      const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
-      if (!reply) {
-        return res.status(502).json({ ok: false, code: 'AI_EMPTY_REPLY', error: 'Yapay zekâ boş yanıt döndürdü.' });
-      }
-      return res.status(200).json({ ok: true, reply, provider: 'gemini', model });
+
+      return res.status(502).json({
+        ok: false,
+        code: lastErrorCode,
+        error: lastErrorMessage,
+      });
     } catch (err) {
       if (err?.name === 'AbortError') {
         return res.status(504).json({ ok: false, code: 'AI_TIMEOUT', error: 'Yapay zekâ yanıtı zaman aşımına uğradı. Lütfen tekrar deneyin.' });
