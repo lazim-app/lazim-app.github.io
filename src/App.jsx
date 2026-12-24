@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import NotificationBell from './components/NotificationBell';
 import WelcomeSplash from './components/WelcomeSplash';
+import { parseOAuthCallbackParams } from './services/oauthService';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const ServicesPage = lazy(() => import('./pages/ServicesPage'));
@@ -90,12 +91,14 @@ function ServicesRoute() {
 }
 
 function AppShell() {
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const isStudio = pathname.startsWith('/studyo');
   const isPro = user?.role === 'provider' || user?.role === 'architect' || user?.role === 'seller';
+  const oauthCallback = parseOAuthCallbackParams(search, hash);
   const [splashOpen, setSplashOpen] = useState(() => {
+    if (oauthCallback.hasCallback) return false;
     if (['/giris', '/kayit', '/hesap'].includes(pathname)) return false;
     try { return !sessionStorage.getItem('lazim_splash_seen'); } catch { return true; }
   });
@@ -106,9 +109,25 @@ function AppShell() {
     isLoggedInRef.current = isLoggedInRealUser;
   }, [isLoggedInRealUser]);
 
+  // OAuth callback dönüşünü (PKCE ?code=... / implicit #access_token=... / ?error=...) koru ve temizle
+  useEffect(() => {
+    if (!oauthCallback.hasCallback) return;
+    if (oauthCallback.hasError) {
+      navigate('/giris', {
+        replace: true,
+        state: { oauthError: oauthCallback.errorMessage },
+      });
+      return;
+    }
+    if (!loading && isLoggedInRealUser) {
+      const targetPath = ['/giris', '/kayit', '/hesap'].includes(pathname) ? '/' : pathname;
+      navigate(targetPath, { replace: true });
+    }
+  }, [oauthCallback.hasCallback, oauthCallback.hasError, oauthCallback.errorMessage, loading, isLoggedInRealUser, pathname, navigate]);
+
   // Splash oynarken giriş ekranını hemen altta hazırla (logo 0.0px sapmayla hedefe kilitlenir)
   useEffect(() => {
-    if (!splashOpen) return undefined;
+    if (!splashOpen || oauthCallback.hasCallback) return undefined;
     document.body.classList.add('lz-splash-active');
     import('./pages/AccountPage');
     if (!isLoggedInRef.current && pathname === '/') {
@@ -117,7 +136,7 @@ function AppShell() {
     return () => {
       document.body.classList.remove('lz-splash-active');
     };
-  }, [splashOpen]);
+  }, [splashOpen, oauthCallback.hasCallback]);
 
   // Oturumu açık gerçek kullanıcı sonradan yüklendiyse ana sayfada kalsın
   useEffect(() => {

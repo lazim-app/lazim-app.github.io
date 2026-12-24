@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ShieldCheck, LogIn, UserPlus, KeyRound, LogOut, User, CheckCircle2, AlertTriangle,
   Lock, ChevronDown, ChevronRight, ArrowLeft, ArrowRight, Eye, EyeOff, Upload, FileCheck2,
   Briefcase, Store, Compass, Smartphone, Mail, Check, Building2, BadgeCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
 import { ILLER } from '../data/catalogData';
 import RegisterWizard from '../components/auth/RegisterWizard';
 
@@ -145,7 +144,8 @@ function FileUploadField({ label, required, file, onSelect, hint }) {
 }
 
 export default function AccountPage({ defaultTab = 'login' }) {
-  const { user, signIn, signUp, signOut, updatePassword, resetPassword, isSupabaseConfigured } = useAuth();
+  const { user, signIn, signInWithOAuth, signUp, signOut, updatePassword, resetPassword, isSupabaseConfigured } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const urlMode = searchParams.get('mode');
@@ -223,6 +223,15 @@ export default function AccountPage({ defaultTab = 'login' }) {
       setStage('login');
     }
   }, [defaultTab, urlMode]);
+
+  useEffect(() => {
+    const oauthErr = location.state?.oauthError;
+    if (oauthErr) {
+      setStage('login');
+      setNotice({ type: 'err', text: oauthErr });
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   const isRealUser = Boolean(user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
   const selectedRoleMeta = ACCOUNT_ROLES.find(r => r.code === regRole) || null;
@@ -559,23 +568,13 @@ export default function AccountPage({ defaultTab = 'login' }) {
 
   const handleOAuthLogin = async (provider) => {
     setNotice(null);
-    if (!supabase || !isSupabaseConfigured) {
-      setNotice({
-        type: 'err',
-        text: `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş için Supabase bağlantısı ve sağlayıcı ayarları aktif edilmelidir.`,
-      });
-      return;
-    }
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo: window.location.origin },
-      });
-      if (error) {
+      const res = await signInWithOAuth(provider);
+      if (!res?.ok || res?.error) {
         setNotice({
           type: 'err',
-          text: `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş şu an aktif değil. E-posta ile devam edebilirsiniz.`,
+          text: res?.error?.message || `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş başlatılamadı. E-posta ile devam edebilirsiniz.`,
         });
       }
     } catch {

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { supabase, isSupabaseConfigured, upsertUserProfile, checkSchemaHealth } from '../lib/supabase';
+import { supabase, isSupabaseConfigured, getSupabasePublicConfig, upsertUserProfile, checkSchemaHealth } from '../lib/supabase';
 import { listMyRoles, requestRoleApplication } from '../services/usersService';
+import { buildOAuthRedirectUrl, startOAuthSignIn } from '../services/oauthService';
 
 const AuthContext = createContext(null);
 const DEMO_USER_KEY = 'lazim_demo_user_v1';
@@ -55,20 +56,21 @@ export function AuthProvider({ children }) {
       setUserRoles(r.data || []);
       return;
     }
+    const meta = authUser.user_metadata || {};
     const fallback = {
       id: authUser.id,
       email: authUser.email || '',
-      full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Kullanıcı',
+      full_name: meta.full_name || meta.name || authUser.email?.split('@')[0] || 'Kullanıcı',
       role: 'customer',
-      phone: '',
-      city: authUser.user_metadata?.city || 'İstanbul',
-      district: '',
-      trade: authUser.user_metadata?.trade || '',
-      company_name: '',
+      phone: meta.phone || '',
+      city: meta.city || 'İstanbul',
+      district: meta.district || '',
+      trade: meta.trade || '',
+      company_name: meta.company_name || '',
       bio: '',
       years_exp: 0,
       price_range: '',
-      avatar_url: '',
+      avatar_url: meta.avatar_url || meta.picture || '',
       verified: false,
       isDemo: false,
     };
@@ -76,7 +78,13 @@ export function AuthProvider({ children }) {
     try {
       const { data, error } = await supabase.from('users').select('*').eq('id', authUser.id).maybeSingle();
       if (!error && data) {
-        loaded = { ...data, isDemo: false };
+        loaded = {
+          ...fallback,
+          ...data,
+          full_name: data.full_name || fallback.full_name,
+          avatar_url: data.avatar_url || fallback.avatar_url,
+          isDemo: false,
+        };
       }
     } catch {}
     setUser(loaded);
@@ -183,6 +191,20 @@ export function AuthProvider({ children }) {
     return { data };
   };
 
+  const signInWithOAuth = async (provider) => {
+    const { supabaseUrl, anonKey } = getSupabasePublicConfig();
+    const redirectTo = typeof window !== 'undefined'
+      ? buildOAuthRedirectUrl(window.location.origin, import.meta.env.BASE_URL || '/')
+      : '';
+    return startOAuthSignIn({
+      provider,
+      supabaseClient: supabase,
+      supabaseUrl,
+      anonKey,
+      redirectTo,
+    });
+  };
+
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
     await loadProfile(null);
@@ -272,6 +294,7 @@ export function AuthProvider({ children }) {
         isSupabaseConfigured,
         signUp,
         signIn,
+        signInWithOAuth,
         signOut,
         updateProfile,
         updatePassword,
