@@ -223,7 +223,7 @@ test('Apple OAuth invokes real signInWithOAuth with exact provider and redirect 
   assert.equal(capturedArgs.options.queryParams, undefined);
 });
 
-test('client configuration preserves PKCE, callback URLs, and email/password auth flows', () => {
+test('login screen uses direct email/password auth and registration without Apple/Google buttons', () => {
   const clientSrc = fs.readFileSync(path.join(ROOT, 'src/lib/supabaseClient.js'), 'utf8');
   assert.match(clientSrc, /flowType:\s*'pkce'/);
   assert.match(clientSrc, /detectSessionInUrl:\s*true/);
@@ -232,8 +232,9 @@ test('client configuration preserves PKCE, callback URLs, and email/password aut
   assert.match(appSrc, /parseOAuthCallbackParams/);
 
   const accountSrc = fs.readFileSync(path.join(ROOT, 'src/pages/AccountPage.jsx'), 'utf8');
-  assert.match(accountSrc, /handleOAuthLogin\('apple'\)/);
-  assert.match(accountSrc, /handleOAuthLogin\('google'\)/);
+  assert.doesNotMatch(accountSrc, /handleOAuthLogin/);
+  assert.doesNotMatch(accountSrc, /lz-auth-socials/);
+  assert.doesNotMatch(accountSrc, /Apple ile giriş|Google ile giriş/);
   assert.match(accountSrc, /signIn\(\{\s*email:\s*loginEmail,\s*password:\s*loginPass\s*\}\)/);
   assert.match(accountSrc, /<RegisterWizard/);
 });

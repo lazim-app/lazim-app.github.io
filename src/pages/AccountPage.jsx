@@ -144,7 +144,7 @@ function FileUploadField({ label, required, file, onSelect, hint }) {
 }
 
 export default function AccountPage({ defaultTab = 'login' }) {
-  const { user, signIn, signInWithOAuth, signUp, signOut, updatePassword, resetPassword, isSupabaseConfigured } = useAuth();
+  const { user, signIn, signUp, signOut, updatePassword, resetPassword, isSupabaseConfigured } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -566,27 +566,6 @@ export default function AccountPage({ defaultTab = 'login' }) {
     );
   }
 
-  const handleOAuthLogin = async (provider) => {
-    setNotice(null);
-    setBusy(true);
-    try {
-      const res = await signInWithOAuth(provider);
-      if (!res?.ok || res?.error) {
-        setNotice({
-          type: 'err',
-          text: res?.error?.message || `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş başlatılamadı. E-posta ile devam edebilirsiniz.`,
-        });
-      }
-    } catch {
-      setNotice({
-        type: 'err',
-        text: `${provider === 'apple' ? 'Apple' : 'Google'} ile giriş başlatılamadı. E-posta ile devam edebilirsiniz.`,
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   // --- YENİ BEYAZ & AÇIK LİLA LAZIM GİRİŞ / KAYIT EKRANI ---
   const showTopTabs = stage === 'login' || (stage === 'register' && wizardStep === 0 && !wizardDone);
   return (
@@ -736,49 +715,6 @@ export default function AccountPage({ defaultTab = 'login' }) {
                   {!busy && <ArrowRight size={18} />}
                 </button>
               </form>
-
-              <div className="lz-auth-divider">
-                <i />
-                <span>veya</span>
-                <i />
-              </div>
-
-              <div className="lz-auth-socials">
-                <button
-                  type="button"
-                  className="lz-auth-social-btn"
-                  aria-label="Apple ile giriş yap"
-                  onClick={() => handleOAuthLogin('apple')}
-                  disabled={busy}
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#111111" aria-hidden="true">
-                    <path d="M16.365 1.43c0 1.14-.46 2.2-1.2 2.98-.77.82-2.04 1.45-3.11 1.36-.14-1.1.4-2.25 1.12-3 .78-.82 2.11-1.42 3.19-1.34zM20.5 17.16c-.56 1.28-.83 1.85-1.55 2.97-1.01 1.56-2.43 3.5-4.19 3.52-1.56.02-1.96-1.02-4.08-1.01-2.12.01-2.56 1.03-4.12 1.01-1.76-.02-3.11-1.77-4.12-3.33-2.82-4.35-3.12-9.45-1.38-12.16 1.24-1.92 3.19-3.04 5.03-3.04 1.87 0 3.04 1.03 4.59 1.03 1.5 0 2.41-1.03 4.57-1.03 1.63 0 3.36.89 4.59 2.42-4.04 2.22-3.38 8.01.66 9.62z" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="lz-auth-social-btn"
-                  aria-label="Google ile giriş yap"
-                  onClick={() => handleOAuthLogin('google')}
-                  disabled={busy}
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
-                    <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
-                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="lz-auth-social-btn"
-                  aria-label="E-posta ile devam et"
-                  onClick={() => emailInputRef.current?.focus()}
-                  disabled={busy}
-                >
-                  <Mail size={20} color="#1A0B33" />
-                </button>
-              </div>
             </div>
           )}
 
