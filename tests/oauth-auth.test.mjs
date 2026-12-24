@@ -237,4 +237,9 @@ test('login screen uses direct email/password auth and registration without Appl
   assert.doesNotMatch(accountSrc, /Apple ile giriş|Google ile giriş/);
   assert.match(accountSrc, /signIn\(\{\s*email:\s*loginEmail,\s*password:\s*loginPass\s*\}\)/);
   assert.match(accountSrc, /<RegisterWizard/);
+  assert.match(accountSrc, /Onay E-postasını Tekrar Gönder/);
+
+  const navbarSrc = fs.readFileSync(path.join(ROOT, 'src/components/Navbar.jsx'), 'utf8');
+  const mobileTopBlock = navbarSrc.slice(navbarSrc.indexOf('className="mobile-top"'), navbarSrc.indexOf('</header>'));
+  assert.doesNotMatch(mobileTopBlock, /syncText|syncDot|Yerel/);
 });

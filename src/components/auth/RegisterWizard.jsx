@@ -163,6 +163,7 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
   const [role, setRole] = useState('customer');
   const [step, setStep] = useState(0); // 0=rol seçimi, 1..N=form adımları
   const [done, setDone] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
 
   // Ortak alanlar
   const [fullName, setFullName] = useState('');
@@ -341,6 +342,7 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
       if (res?.error) {
         setNotice?.({ type: 'err', text: res.error.message || 'Kayıt tamamlanamadı. Bilgilerinizi kontrol edin.' });
       } else {
+        setNeedsConfirm(Boolean(res?.needsEmailConfirm));
         setDone(true);
         onStepChange?.(step, true);
       }
@@ -360,7 +362,11 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
           </span>
         </div>
         <h2>{roleMeta.doneTitle}</h2>
-        <p>{roleMeta.doneDesc}</p>
+        <p>
+          {needsConfirm
+            ? 'Hesabınız oluşturuldu. Diğer cihazlardan giriş yapabilmek için e-posta kutunuza gelen onay bağlantısına tıklamanız gerekir.'
+            : roleMeta.doneDesc}
+        </p>
         <button type="button" className="lz-auth-submit" onClick={onDoneNavigate}>
           <span>Uygulamaya Git</span>
           <ArrowRight size={18} />

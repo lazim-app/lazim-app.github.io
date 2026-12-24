@@ -144,7 +144,7 @@ function FileUploadField({ label, required, file, onSelect, hint }) {
 }
 
 export default function AccountPage({ defaultTab = 'login' }) {
-  const { user, signIn, signUp, signOut, updatePassword, resetPassword, isSupabaseConfigured } = useAuth();
+  const { user, signIn, resendConfirmationEmail, signUp, signOut, updatePassword, resetPassword, isSupabaseConfigured } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -163,6 +163,7 @@ export default function AccountPage({ defaultTab = 'login' }) {
   // Giriş formu
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPass, setLoginPass] = useState('');
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
 
   // Kayıt sihirbazı: 1 (rol yok=4 temiz rol satırı, rol seçili=sadece o rolün formu), 2=SMS Doğrulama & Onay
   const [regStep, setRegStep] = useState(1);
@@ -253,14 +254,33 @@ export default function AccountPage({ defaultTab = 'login' }) {
   const handleLogin = async (e) => {
     e.preventDefault();
     setNotice(null);
+    setUnconfirmedEmail('');
     setBusy(true);
     try {
       const res = await signIn({ email: loginEmail, password: loginPass });
       if (res?.error) {
+        if (res.error.code === 'email_not_confirmed') {
+          setUnconfirmedEmail(loginEmail.trim());
+        }
         setNotice({ type: 'err', text: res.error.message || 'Giriş yapılamadı. E-posta ve şifrenizi kontrol edin.' });
       } else {
         setNotice({ type: 'ok', text: 'Giriş başarılı! Hesabınız yüklendi.' });
         setLoginPass('');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendConfirm = async () => {
+    if (!unconfirmedEmail) return;
+    setBusy(true);
+    try {
+      const res = await resendConfirmationEmail(unconfirmedEmail);
+      if (res?.error) {
+        setNotice({ type: 'err', text: res.error.message || 'Onay e-postası gönderilemedi.' });
+      } else {
+        setNotice({ type: 'ok', text: `${unconfirmedEmail} adresine yeni onay bağlantısı gönderildi. E-posta kutunuzu (ve Spam klasörünü) kontrol edin.` });
       }
     } finally {
       setBusy(false);
@@ -641,9 +661,20 @@ export default function AccountPage({ defaultTab = 'login' }) {
           )}
 
           {notice && (
-            <div className={`auth-banner ${notice.type}`} role="status" style={{ margin: 0 }}>
+            <div className={`auth-banner ${notice.type}`} role="status" style={{ margin: 0, flexWrap: 'wrap' }}>
               {notice.type === 'ok' ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
-              <span>{notice.text}</span>
+              <span style={{ flex: 1, minWidth: 180 }}>{notice.text}</span>
+              {unconfirmedEmail && notice.type === 'err' && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={handleResendConfirm}
+                  style={{ marginTop: 6, width: '100%', justifyContent: 'center' }}
+                >
+                  Onay E-postasını Tekrar Gönder
+                </button>
+              )}
             </div>
           )}
 

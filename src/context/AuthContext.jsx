@@ -177,18 +177,51 @@ export function AuthProvider({ children }) {
         }
       }
       await loadProfile(data.user);
-    } else if (data?.user) {
-      await loadProfile(data.user);
     }
     return { data, needsEmailConfirm: Boolean(data?.user && !data?.session), roleRequestNote };
+  };
+
+  const formatAuthError = (error) => {
+    const msg = String(error?.message || '').trim();
+    const lower = msg.toLowerCase();
+    if (lower.includes('email not confirmed')) {
+      return {
+        ...error,
+        code: 'email_not_confirmed',
+        message: 'Bu e-posta adresi daha önce onaylanmamış. E-posta kutunuzdaki (Spam dahil) onay bağlantısına tıklayın veya aşağıdan onay e-postasını tekrar gönderin.',
+      };
+    }
+    if (lower.includes('invalid login credentials')) {
+      return { ...error, message: 'E-posta adresi veya şifre hatalı.' };
+    }
+    if (lower.includes('user already registered')) {
+      return { ...error, message: 'Bu e-posta adresiyle zaten bir hesap kayıtlı. Giriş Yap sekmesinden devam edebilirsiniz.' };
+    }
+    if (lower.includes('rate limit') || lower.includes('too many requests')) {
+      return { ...error, message: 'Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.' };
+    }
+    return error;
   };
 
   const signIn = async ({ email, password }) => {
     if (!supabase) return { error: { message: 'Supabase yapılandırılmamış.' } };
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) return { error };
+    if (error) return { error: formatAuthError(error) };
     if (data?.user) await loadProfile(data.user);
     return { data };
+  };
+
+  const resendConfirmationEmail = async (email) => {
+    if (!supabase) return { error: { message: 'Supabase yapılandırılmamış.' } };
+    const clean = String(email || '').trim();
+    if (!clean) return { error: { message: 'Geçerli bir e-posta adresi girin.' } };
+    const { data, error } = await supabase.auth.resend({
+      type: 'signup',
+      email: clean,
+      options: typeof window !== 'undefined' ? { emailRedirectTo: `${window.location.origin}/` } : undefined,
+    });
+    if (error) return { error: formatAuthError(error) };
+    return { data, error: null };
   };
 
   const signInWithOAuth = async (provider) => {
@@ -294,6 +327,7 @@ export function AuthProvider({ children }) {
         isSupabaseConfigured,
         signUp,
         signIn,
+        resendConfirmationEmail,
         signInWithOAuth,
         signOut,
         updateProfile,

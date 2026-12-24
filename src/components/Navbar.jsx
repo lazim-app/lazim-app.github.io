@@ -163,7 +163,7 @@ export default function Navbar() {
       >
         <div className="lz-lux-user-av">
           <User size={18} />
-          <i style={{ background: syncDot }} title={syncText} />
+          {isRealUser && <i style={{ background: '#22C55E' }} title="Çevrimiçi" />}
         </div>
         <div className="lz-lux-user-info">
           <strong>{user?.full_name || 'Misafir Kullanıcı'}</strong>
@@ -249,14 +249,10 @@ export default function Navbar() {
 
       {/* MOBİL ÜST BAR */}
       <header className="mobile-top">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
           <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" style={{ width: 30, height: 30, borderRadius: 8 }} />
           <strong style={{ letterSpacing: '.04em', fontSize: 15, color: '#2B0862' }}>Lazım {isPro ? 'PRO' : ''}</strong>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: '#5B4B75', marginLeft: 2 }}>
-            <i style={{ width: 6, height: 6, borderRadius: '50%', background: syncDot, display: 'inline-block' }} />
-            {syncText}
-          </span>
-        </div>
+        </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <NotificationBell role={isPro ? 'provider' : 'customer'} compact />
           <Link to={isRealUser ? '/hesap' : '/giris'} className="badge brand" style={{ fontSize: 11 }}>
