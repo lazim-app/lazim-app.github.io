@@ -106,21 +106,33 @@ function AppShell() {
     isLoggedInRef.current = isLoggedInRealUser;
   }, [isLoggedInRealUser]);
 
-  // Splash animasyonu sürerken kayıt ekranını bellekte önceden yükle (sıfır geçiş gecikmesi)
+  // Splash oynarken giriş ekranını hemen altta hazırla (logo 0.0px sapmayla hedefe kilitlenir)
   useEffect(() => {
-    if (splashOpen) {
-      import('./pages/AccountPage');
-    }
-  }, [splashOpen]);
-
-  const handleSplashBeforeExit = useCallback(() => {
-    if (!isLoggedInRef.current) {
+    if (!splashOpen) return undefined;
+    document.body.classList.add('lz-splash-active');
+    import('./pages/AccountPage');
+    if (!isLoggedInRef.current && pathname === '/') {
       navigate('/giris', { replace: true });
     }
-  }, [navigate]);
+    return () => {
+      document.body.classList.remove('lz-splash-active');
+    };
+  }, [splashOpen]);
+
+  // Oturumu açık gerçek kullanıcı sonradan yüklendiyse ana sayfada kalsın
+  useEffect(() => {
+    if (splashOpen && isLoggedInRealUser && pathname === '/giris') {
+      navigate('/', { replace: true });
+    }
+  }, [splashOpen, isLoggedInRealUser, pathname, navigate]);
+
+  const handleSplashReveal = useCallback(() => {
+    document.body.classList.remove('lz-splash-active');
+  }, []);
 
   const handleSplashComplete = useCallback(() => {
     try { sessionStorage.setItem('lazim_splash_seen', '1'); } catch {}
+    document.body.classList.remove('lz-splash-active');
     setSplashOpen(false);
   }, []);
 
@@ -178,7 +190,7 @@ function AppShell() {
     <>
       {splashOpen && (
         <WelcomeSplash
-          onBeforeExit={handleSplashBeforeExit}
+          onReveal={handleSplashReveal}
           onComplete={handleSplashComplete}
         />
       )}

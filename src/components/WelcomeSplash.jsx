@@ -1,33 +1,81 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export const SPLASH_HOLD_AND_ANIM_MS = 3200;
-export const SPLASH_FADE_MS = 650;
+export const SPLASH_HOLD_AND_ANIM_MS = 2700;
+export const SPLASH_FADE_MS = 450;
 export const SPLASH_TOTAL_MS = SPLASH_HOLD_AND_ANIM_MS + SPLASH_FADE_MS;
 
-export default function WelcomeSplash({ onBeforeExit, onComplete }) {
+export default function WelcomeSplash({ onReveal, onComplete }) {
   const [leaving, setLeaving] = useState(false);
-  const beforeExitRef = useRef(onBeforeExit);
+  const [targetVars, setTargetVars] = useState(null);
+  const revealRef = useRef(onReveal);
   const completeRef = useRef(onComplete);
-  const exitedRef = useRef(false);
+  const revealedRef = useRef(false);
   const completedRef = useRef(false);
 
   useEffect(() => {
-    beforeExitRef.current = onBeforeExit;
+    revealRef.current = onReveal;
     completeRef.current = onComplete;
-  }, [onBeforeExit, onComplete]);
+  }, [onReveal, onComplete]);
+
+  // Altta hazır bekleyen .lz-auth-logo'nun kesin piksel konumunu ve boyutunu ölç (0.0px sapma, çift logo yok)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    let rafId = null;
+    let tries = 0;
+
+    const measure = () => {
+      const el = document.querySelector('.lz-auth-logo');
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 20 && rect.height > 20) {
+          const dx = rect.left + rect.width / 2 - window.innerWidth / 2;
+          const dy = rect.top + rect.height / 2 - window.innerHeight / 2;
+          setTargetVars({
+            '--lz-logo-w': `${rect.width.toFixed(1)}px`,
+            '--lz-target-x': `${dx.toFixed(1)}px`,
+            '--lz-target-y': `${dy.toFixed(1)}px`,
+          });
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const tick = () => {
+      if (measure() || tries >= 40) return;
+      tries += 1;
+      rafId = requestAnimationFrame(tick);
+    };
+    tick();
+
+    const onResize = () => measure();
+    window.addEventListener('resize', onResize);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
 
   useEffect(() => {
     const reduced =
       typeof window !== 'undefined' &&
       Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
-    const holdMs = reduced ? 1200 : SPLASH_HOLD_AND_ANIM_MS;
+    const holdMs = reduced ? 1100 : SPLASH_HOLD_AND_ANIM_MS;
     const fadeMs = reduced ? 300 : SPLASH_FADE_MS;
 
-    const exitTimer = setTimeout(() => {
-      if (!exitedRef.current) {
-        exitedRef.current = true;
-        beforeExitRef.current?.();
+    // Ekran açık lilaya geçerken mobil tarayıcı üst çubuk rengini (theme-color) senkronize aç
+    const themeTimer = setTimeout(() => {
+      try {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', '#FAF7FF');
+      } catch {}
+    }, reduced ? 400 : 1650);
+
+    const revealTimer = setTimeout(() => {
+      if (!revealedRef.current) {
+        revealedRef.current = true;
+        revealRef.current?.();
       }
       setLeaving(true);
     }, holdMs);
@@ -40,7 +88,8 @@ export default function WelcomeSplash({ onBeforeExit, onComplete }) {
     }, holdMs + fadeMs);
 
     return () => {
-      clearTimeout(exitTimer);
+      clearTimeout(themeTimer);
+      clearTimeout(revealTimer);
       clearTimeout(doneTimer);
     };
   }, []);
@@ -57,7 +106,7 @@ export default function WelcomeSplash({ onBeforeExit, onComplete }) {
         <span className="lz-brand-light lz-brand-light-2" />
         <span className="lz-brand-light lz-brand-light-3" />
 
-        {/* Sol üst köşeden akan parlak mor-beyaz ışık şeridi (referansla birebir) */}
+        {/* Sol üst köşeden akan parlak mor-beyaz ışık şeridi */}
         <svg
           className="lz-brand-streak lz-brand-streak-tl"
           viewBox="0 0 600 380"
@@ -105,7 +154,7 @@ export default function WelcomeSplash({ onBeforeExit, onComplete }) {
           />
         </svg>
 
-        {/* Sağ alt köşeden geçen çift katmanlı akışkan mor ışık şeridi (referansla birebir) */}
+        {/* Sağ alt köşeden geçen çift katmanlı akışkan mor ışık şeridi */}
         <svg
           className="lz-brand-streak lz-brand-streak-br"
           viewBox="0 0 680 420"
@@ -163,11 +212,14 @@ export default function WelcomeSplash({ onBeforeExit, onComplete }) {
         </svg>
       </div>
 
-      {/* Koyu mor zeminden beyaz-lila giriş ekranına logonun ARKASINDA açılan akıcı geçiş katmanı */}
+      {/* Canlı mor-lavanta ara ışık köprüsü (gri çamurlanmayı tamamen önler) */}
+      <div className="lz-brand-morph-violet" aria-hidden="true" />
+
+      {/* Giriş ekranının birebir beyaz-lila zemini + pastel köşe dalgaları */}
       <div className="lz-brand-morph-bg" aria-hidden="true" />
 
-      {/* Ortada yalnızca orijinal parlak Lazım logosu */}
-      <div className="lz-brand-splash-stage">
+      {/* Ortada yalnızca orijinal parlak Lazım logosu (0.0px hizalı hedefe yükselir) */}
+      <div className="lz-brand-splash-stage" style={targetVars || undefined}>
         <img
           src={`${import.meta.env.BASE_URL}assets/lazim-splash-logo.png`}
           alt="Lazım"

@@ -31,7 +31,9 @@ test('WelcomeSplash contains only the logo with animated purple streaks, brighte
   assert.ok(src.includes('lazim-splash-logo.png'), 'Must reference lazim-splash-logo.png');
   assert.ok(src.includes('lz-brand-streak-tl'), 'Must include top-left purple light streak');
   assert.ok(src.includes('lz-brand-streak-br'), 'Must include bottom-right purple light streaks');
+  assert.ok(src.includes('lz-brand-morph-violet'), 'Must include vibrant violet mid-bridge');
   assert.ok(src.includes('lz-brand-morph-bg'), 'Must include brightening morph background behind logo');
+  assert.ok(src.includes('.lz-auth-logo'), 'Must measure .lz-auth-logo for pixel-locked handoff');
   assert.ok(!/<button\b/i.test(src), 'Splash must not contain any buttons');
   assert.ok(!/<h1\b|<p\b/i.test(src), 'Splash must not contain headings or paragraphs');
   assert.ok(!/Hayal Et|Hoş geldin|Atla|Giriş Yap|Kayıt Ol/i.test(src), 'Splash must not contain slogans or welcome copy');
@@ -48,6 +50,7 @@ test('App.jsx preloads AccountPage, transitions to /giris, and uses lazim_splash
   const src = fs.readFileSync(appPath, 'utf8');
 
   assert.ok(src.includes('lazim_splash_seen'), 'Must guard splash with sessionStorage key');
+  assert.ok(src.includes('lz-splash-active'), 'Must toggle lz-splash-active body class for seamless handoff');
   assert.ok(src.includes("import('./pages/AccountPage')"), 'Must preload AccountPage during splash');
   assert.ok(src.includes("navigate('/giris'"), 'Must transition directly to /giris');
 });
