@@ -1,10 +1,10 @@
 {
-  "name": "LAZIM",
-  "short_name": "LAZIM",
+  "name": "Lazım",
+  "short_name": "Lazım",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0B0B0E",
-  "theme_color": "#17191F",
+  "background_color": "#15072C",
+  "theme_color": "#15072C",
   "icons": [
     {
       "src": "./icon-192.png",

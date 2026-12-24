@@ -23,7 +23,7 @@ const HERO_SLIDES = [
   {
     eyebrow: 'TASARLA · PLANLA · GERÇEKLEŞTİR',
     titleTop: 'Hayal Et. Tasarla.',
-    titleGold: 'LAZIM',
+    titleGold: 'Lazım',
     titleRest: 'ile Gerçekleştir.',
     sub: 'Modern yaşam alanlarınız için tasarım, alışveriş ve belgeli uzmanları birleştiren tek platform.',
     cta: 'Keşfet',
@@ -235,7 +235,7 @@ export default function CustomerHomeView({ user, projects = [] }) {
                       aria-label="Favorilere ekle"
                       onClick={e => toggleSave(item.id, e)}
                     >
-                      <Heart size={14} fill={isSaved ? '#E6C79C' : 'none'} />
+                      <Heart size={14} fill={isSaved ? '#C084FC' : 'none'} />
                     </button>
                     <div className="lz-pop-label lz-dark-pop-foot">
                       <div style={{ minWidth: 0, flex: 1 }}>
@@ -290,7 +290,7 @@ export default function CustomerHomeView({ user, projects = [] }) {
                   className="lz-prod-card lz-dark-prod-card"
                   onClick={() => navigate(`/market?q=${encodeURIComponent(p.name.split(' ')[0])}`)}
                 >
-                  <div className="lz-prod-media" style={{ background: p.grad || 'linear-gradient(135deg,#2B2D38,#8D673D)' }}>
+                  <div className="lz-prod-media" style={{ background: p.grad || 'linear-gradient(135deg,#251047,#7C3AED)' }}>
                     <span className="lz-prod-emoji">{p.emoji || '📦'}</span>
                     {p.badge && <span className="lz-prod-badge">{p.badge}</span>}
                   </div>
@@ -341,15 +341,15 @@ export default function CustomerHomeView({ user, projects = [] }) {
                         <strong className="lz-dark-pro-name">{u.name}</strong>
                         {u.verified && <ShieldCheck size={14} color="#34D399" style={{ flex: 'none' }} />}
                       </div>
-                      <small style={{ color: '#D5B081', fontWeight: 700, fontSize: 11.5 }}>{u.trade}</small>
+                      <small style={{ color: '#D8B4FE', fontWeight: 700, fontSize: 11.5 }}>{u.trade}</small>
                     </div>
                   </div>
                   <div className="lz-dark-pro-meta">
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <MapPin size={12} color="#D5B081" /> {u.city}
+                      <MapPin size={12} color="#C084FC" /> {u.city}
                     </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 800, color: '#F5E6D3' }}>
-                      <Star size={12} fill="#D5B081" color="#D5B081" /> {u.rating} <small style={{ fontWeight: 500, opacity: .68 }}>({u.reviews})</small>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 800, color: '#F5ECFF' }}>
+                      <Star size={12} fill="#C084FC" color="#C084FC" /> {u.rating} <small style={{ fontWeight: 500, opacity: .78 }}>({u.reviews})</small>
                     </span>
                   </div>
                 </article>
@@ -363,9 +363,9 @@ export default function CustomerHomeView({ user, projects = [] }) {
           {/* 1. LAZIM AI ASİSTANI KARTI */}
           <div className="lz-rail-card lz-rail-ai">
             <div className="lz-rail-ai-head">
-              <div className="lz-rail-ai-ic"><Sparkles size={18} color="#E6C79C" /></div>
+              <div className="lz-rail-ai-ic"><Sparkles size={18} color="#E9D5FF" /></div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <strong>LAZIM AI Asistanı</strong>
+                <strong>Lazım AI Asistanı</strong>
                 <small>Her konuda yanınızda!</small>
               </div>
               <Link to="/lazim-ai" className="lz-rail-open-link" title="Tam ekranda aç">
@@ -435,7 +435,7 @@ export default function CustomerHomeView({ user, projects = [] }) {
           {/* 3. GÜVENLİ ALIŞVERİŞ KARTI */}
           <Link to="/hizmetler" className="lz-rail-card lz-rail-trust">
             <div className="lz-rail-trust-ic">
-              <ShieldCheck size={22} color="#161518" />
+              <ShieldCheck size={22} color="#FFFFFF" />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong>Güvenli Alışveriş</strong>

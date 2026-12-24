@@ -55,8 +55,8 @@ function PcTopQuickBar({ isPro, user, pathname }) {
           />
         </form>
       ) : (
-        <div style={{ fontSize: 12, fontFamily: 'var(--mono)', letterSpacing: '.14em', color: '#8D673D', fontWeight: 700, textTransform: 'uppercase' }}>
-          LAZIM · DİJİTAL VİTRİN &amp; TASARIM PLATFORMU
+        <div style={{ fontSize: 12, fontFamily: 'var(--mono)', letterSpacing: '.14em', color: '#D8B4FE', fontWeight: 700, textTransform: 'uppercase' }}>
+          Lazım · DİJİTAL VİTRİN &amp; TASARIM PLATFORMU
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

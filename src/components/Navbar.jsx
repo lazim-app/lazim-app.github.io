@@ -135,10 +135,10 @@ export default function Navbar() {
       {/* 1. MARKA ÜST ALANI (Kendi LAZIM logomuz + slogan + geri/kapat ikonu) */}
       <div className="lz-lux-nav-brand">
         <Link to="/" className="lz-lux-nav-brand-left" onClick={() => setSheetOpen(false)}>
-          <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="LAZIM" className="lz-lux-nav-logo" />
+          <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" className="lz-lux-nav-logo" />
           <div style={{ minWidth: 0 }}>
             <div className="lz-lux-nav-title">
-              LAZIM {isPro && <span className="lz-lux-pro-tag">PRO</span>}
+              Lazım {isPro && <span className="lz-lux-pro-tag">PRO</span>}
             </div>
             <div className="lz-lux-nav-sub">Tasarla • Hizmet Bul • Alışveriş Yap</div>
           </div>
@@ -168,7 +168,7 @@ export default function Navbar() {
         <div className="lz-lux-user-info">
           <strong>{user?.full_name || 'Misafir Kullanıcı'}</strong>
           <span>
-            <Crown size={11} color="#D5B081" />
+            <Crown size={11} color="#C084FC" />
             {isRealUser ? (isPro ? 'Doğrulanmış Uzman' : 'Premium Üye') : 'Giriş Yap / Kayıt Ol'}
           </span>
         </div>
@@ -251,7 +251,7 @@ export default function Navbar() {
       <header className="mobile-top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" style={{ width: 30, height: 30, borderRadius: 8 }} />
-          <strong style={{ letterSpacing: '.06em', fontSize: 14.5, color: '#F5E6D3' }}>LAZIM {isPro ? 'PRO' : ''}</strong>
+          <strong style={{ letterSpacing: '.04em', fontSize: 15, color: '#F5ECFF' }}>Lazım {isPro ? 'PRO' : ''}</strong>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: 'rgba(255,255,255,.72)', marginLeft: 2 }}>
             <i style={{ width: 6, height: 6, borderRadius: '50%', background: syncDot, display: 'inline-block' }} />
             {syncText}

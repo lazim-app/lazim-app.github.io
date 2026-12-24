@@ -10,14 +10,14 @@ const FILM_SCENES = [
   {
     id: 'intro',
     step: '01',
-    tag: 'LAZIM · DİJİTAL VİTRİN',
+    tag: 'Lazım · DİJİTAL VİTRİN',
     titleTop: 'Lüks Yaşam Alanları',
-    titleGold: 'LAZIM',
+    titleGold: 'Lazım',
     titleRest: 'ile Başlar.',
-    desc: 'Şık bir ev hayali, altın dokunuşlu kurumsal mimari deneyimiyle tek platformda hayat buluyor.',
+    desc: 'Şık bir ev hayali, modern mor ışık dokunuşlu kurumsal mimari deneyimiyle tek platformda hayat buluyor.',
     photo: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=80',
     showLogoGlow: true,
-    badge: 'Altın Işık · Yeni Nesil Platform',
+    badge: 'Mor Işık · Yeni Nesil Platform',
     icon: Sparkles,
   },
   {
@@ -264,8 +264,8 @@ export default function HeroPromoVideo() {
       <div className="lz-home-hero-body lz-film-body" key={sc.id}>
         {sc.showLogoGlow && (
           <div className="lz-film-brand-glow">
-            <img src="/assets/lazim-mark.png" alt="LAZIM" />
-            <span>LAZIM</span>
+            <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" />
+            <span>Lazım</span>
           </div>
         )}
 
@@ -281,7 +281,7 @@ export default function HeroPromoVideo() {
         <p>{sc.desc}</p>
 
         <div className="lz-film-scene-pill">
-          <BadgeIcon size={13} color="#D9B484" />
+          <BadgeIcon size={13} color="#D8B4FE" />
           <span>{sc.badge}</span>
         </div>
 

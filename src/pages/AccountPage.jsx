@@ -589,8 +589,8 @@ export default function AccountPage({ defaultTab = 'login' }) {
         {/* SAĞ TEMİZ MİMARİ FORM PANELİ */}
         <section className="lz-lux-form">
           <div className="lz-lux-wordmark">
-            <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="LAZIM" onError={e => { e.currentTarget.style.display = 'none'; }} />
-            <span>LAZIM</span>
+            <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" onError={e => { e.currentTarget.style.display = 'none'; }} />
+            <span>Lazım</span>
           </div>
 
           {notice && (
