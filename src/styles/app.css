@@ -11370,3 +11370,107 @@ select.btn::picker-icon,
     padding-bottom: calc(188px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+/* =====================================================================
+   16. Şık Kaydırmalı Görsel Kategori Şeridi (Desktop + Tablet + Mobil)
+   ===================================================================== */
+.lz-v-cats-carousel {
+  position: relative;
+  min-width: 0;
+}
+.lz-v-cats-carousel::before,
+.lz-v-cats-carousel::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 6px;
+  width: 44px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+.lz-v-cats-carousel::before {
+  left: 0;
+  background: linear-gradient(90deg, #FFFFFF 12%, rgba(255, 255, 255, 0) 100%);
+}
+.lz-v-cats-carousel::after {
+  right: 0;
+  background: linear-gradient(270deg, #FFFFFF 12%, rgba(255, 255, 255, 0) 100%);
+}
+.lz-v-cats-carousel.has-left::before { opacity: 1; }
+.lz-v-cats-carousel.has-right::after { opacity: 1; }
+
+.lz-v-cats.is-carousel {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 12px !important;
+  overflow-x: auto !important;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  padding: 2px 2px 6px;
+}
+.lz-v-cats.is-carousel::-webkit-scrollbar {
+  display: none;
+}
+.lz-v-cats.is-carousel .lz-v-cat {
+  flex: 0 0 176px !important;
+  scroll-snap-align: start;
+  padding: 7px 7px 10px !important;
+  border-radius: 14px !important;
+}
+.lz-v-cats.is-carousel .lz-v-cat-lbl {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+.lz-v-cats-arrow {
+  position: absolute;
+  top: calc(50% - 3px);
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #E4DAF5;
+  background: rgba(255, 255, 255, .96);
+  color: #191922;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 4;
+  box-shadow: 0 8px 20px -8px rgba(25, 25, 34, .28);
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+}
+.lz-v-cats-arrow:hover {
+  background: #652CE0;
+  border-color: #652CE0;
+  color: #FFFFFF;
+  transform: translateY(-50%) scale(1.05);
+}
+.lz-v-cats-arrow.is-prev { left: 6px; }
+.lz-v-cats-arrow.is-next { right: 6px; }
+
+@media (max-width: 960px) {
+  .lz-v-cats-arrow { display: none !important; }
+  .lz-v-cats-carousel::before,
+  .lz-v-cats-carousel::after { width: 24px; }
+  .lz-v-cats.is-carousel {
+    gap: 9px !important;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lz-v-cats.is-carousel .lz-v-cat {
+    flex: 0 0 112px !important;
+    height: auto !important;
+    padding: 5px 5px 8px !important;
+    border-radius: 12px !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-lbl-mob {
+    font-size: 11.5px !important;
+    letter-spacing: 0 !important;
+    font-weight: 700 !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-cat.is-mobile-only {
+    justify-content: center !important;
+  }
+}

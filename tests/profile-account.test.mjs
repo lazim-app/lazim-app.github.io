@@ -89,4 +89,10 @@ test('Vitrin redesign removes utilbar, centers nav, adds visual megamenu, floati
   assert.match(css, /\.lz-v-ideas-grid/);
   assert.match(css, /\.lz-v-pro-card/);
   assert.match(css, /\.lz-fab-stack/);
+
+  // Category carousel (desktop + mobile)
+  assert.match(homeSrc, /lz-v-cats-carousel/);
+  assert.match(homeSrc, /lz-v-cats-arrow/);
+  assert.match(homeSrc, /is-carousel/);
+  assert.match(css, /\.lz-v-cats\.is-carousel/);
 });

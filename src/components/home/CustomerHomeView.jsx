@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Heart, ArrowRight, ChevronLeft, ChevronRight, Star, ShieldCheck,
@@ -76,6 +76,32 @@ export default function CustomerHomeView() {
   const navigate = useNavigate();
   const [slide, setSlide] = useState(0);
   const [saved, setSaved] = useState(readSaved);
+  const catRailRef = useRef(null);
+  const [catScroll, setCatScroll] = useState({ left: false, right: true });
+
+  const updateCatScroll = useCallback(() => {
+    const el = catRailRef.current;
+    if (!el) return;
+    setCatScroll({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    updateCatScroll();
+    window.addEventListener('resize', updateCatScroll);
+    return () => window.removeEventListener('resize', updateCatScroll);
+  }, [updateCatScroll]);
+
+  const scrollCats = (dir) => {
+    const el = catRailRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: dir * Math.max(240, Math.round(el.clientWidth * 0.65)),
+      behavior: 'smooth',
+    });
+  };
 
   useEffect(() => {
     const onSync = () => setSaved(readSaved());
@@ -139,31 +165,60 @@ export default function CustomerHomeView() {
         <SmartSearchBar variant="hero" />
       </div>
 
-      {/* 1. GÖRSEL ODA KATEGORİ ŞERİDİ (Masaüstü 9'lu, Mobil 5×2) */}
-      <section className="lz-v-cats" aria-label="Kategoriler">
-        {VITRIN_CATEGORIES.map((c) => {
-          const Icon = c.icon;
-          return (
-            <Link
-              key={c.key || c.label}
-              to={c.to}
-              className={`lz-v-cat ${c.photo ? 'has-photo' : ''} ${c.mobileOnly ? 'is-mobile-only' : ''}`}
-            >
-              {c.photo ? (
-                <span className="lz-v-cat-thumb" aria-hidden="true">
-                  <img src={c.photo} alt="" loading="lazy" />
-                </span>
-              ) : (
-                <span className="lz-v-cat-ic" aria-hidden="true">
-                  <Icon size={22} strokeWidth={1.8} />
-                </span>
-              )}
-              <span className="lz-v-cat-lbl lz-v-lbl-pc">{c.label}</span>
-              <span className="lz-v-cat-lbl lz-v-lbl-mob">{c.short}</span>
-            </Link>
-          );
-        })}
-      </section>
+      {/* 1. KAYDIRMALI GÖRSEL ODA KATEGORİ ŞERİDİ (Carousel) */}
+      <div className={`lz-v-cats-carousel ${catScroll.left ? 'has-left' : ''} ${catScroll.right ? 'has-right' : ''}`}>
+        {catScroll.left && (
+          <button
+            type="button"
+            className="lz-v-cats-arrow is-prev"
+            aria-label="Önceki kategoriler"
+            onClick={() => scrollCats(-1)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+        )}
+
+        <section
+          ref={catRailRef}
+          onScroll={updateCatScroll}
+          className="lz-v-cats is-carousel"
+          aria-label="Kategoriler"
+        >
+          {VITRIN_CATEGORIES.map((c) => {
+            const Icon = c.icon;
+            return (
+              <Link
+                key={c.key || c.label}
+                to={c.to}
+                className={`lz-v-cat ${c.photo ? 'has-photo' : ''} ${c.mobileOnly ? 'is-mobile-only' : ''}`}
+              >
+                {c.photo ? (
+                  <span className="lz-v-cat-thumb" aria-hidden="true">
+                    <img src={c.photo} alt="" loading="lazy" />
+                  </span>
+                ) : (
+                  <span className="lz-v-cat-ic" aria-hidden="true">
+                    <Icon size={22} strokeWidth={1.8} />
+                  </span>
+                )}
+                <span className="lz-v-cat-lbl lz-v-lbl-pc">{c.label}</span>
+                <span className="lz-v-cat-lbl lz-v-lbl-mob">{c.short}</span>
+              </Link>
+            );
+          })}
+        </section>
+
+        {catScroll.right && (
+          <button
+            type="button"
+            className="lz-v-cats-arrow is-next"
+            aria-label="Sonraki kategoriler"
+            onClick={() => scrollCats(1)}
+          >
+            <ChevronRight size={18} />
+          </button>
+        )}
+      </div>
 
       {/* 2. ASİMETRİK 2 SÜTUNLU VİTRİN: SOL HERO SLAYT + SAĞ 2 PROMO KART */}
       <section className="lz-v-showcase" aria-label="Öne çıkan vitrin">
