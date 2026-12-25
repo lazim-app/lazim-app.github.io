@@ -329,10 +329,6 @@ export default function Navbar() {
             </form>
 
             <div className="lz-top-utils">
-              <div className="lz-v-notif-wrap">
-                <NotificationBell role={isPro ? 'provider' : 'customer'} />
-              </div>
-              <span className="lz-v-vsep" aria-hidden="true" />
               <Link to={isRealUser ? '/profil' : '/giris'} className="lz-v-user">
                 <span className="lz-v-user-av">
                   {user?.avatar_url ? (
@@ -347,6 +343,10 @@ export default function Navbar() {
                 </span>
                 <ChevronDown size={14} className="lz-v-user-chev" aria-hidden="true" />
               </Link>
+              <span className="lz-v-vsep" aria-hidden="true" />
+              <div className="lz-v-notif-wrap">
+                <NotificationBell role={isPro ? 'provider' : 'customer'} />
+              </div>
             </div>
           </div>
         </div>
@@ -488,11 +488,11 @@ export default function Navbar() {
           <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" style={{ width: 30, height: 30, borderRadius: 8 }} />
           <strong style={{ letterSpacing: '.04em', fontSize: 15, color: '#2B0862' }}>Lazım {isPro ? 'PRO' : ''}</strong>
         </Link>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <NotificationBell role={isPro ? 'provider' : 'customer'} compact />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Link to={isRealUser ? '/hesap' : '/giris'} className="badge brand" style={{ fontSize: 11 }}>
             {isRealUser ? 'Hesabım' : 'Giriş Yap'}
           </Link>
+          <NotificationBell role={isPro ? 'provider' : 'customer'} compact />
         </div>
       </header>
 

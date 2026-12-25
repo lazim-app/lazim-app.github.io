@@ -90,9 +90,16 @@ test('Vitrin redesign removes utilbar, centers nav, adds visual megamenu, floati
   assert.match(css, /\.lz-v-pro-card/);
   assert.match(css, /\.lz-fab-stack/);
 
-  // Category carousel (desktop + mobile)
+  // Category carousel (3-card wide, prominent arrows) + emoji notification + mobile all-cats sheet
+  const notifSrc = fs.readFileSync(path.join(ROOT, 'src/components/NotificationBell.jsx'), 'utf8');
   assert.match(homeSrc, /lz-v-cats-carousel/);
   assert.match(homeSrc, /lz-v-cats-arrow/);
   assert.match(homeSrc, /is-carousel/);
+  assert.match(homeSrc, /lz-v-allcats-sheet/);
   assert.match(css, /\.lz-v-cats\.is-carousel/);
+  assert.match(css, /calc\(\(100% - 32px\) \/ 3\)/);
+  assert.match(notifSrc, /lz-notif-btn/);
+  assert.match(notifSrc, /lz-notif-count/);
+  assert.match(notifSrc, /🔔/);
+  assert.ok(navSrc.indexOf('className="lz-v-user"') < navSrc.indexOf('className="lz-v-notif-wrap"'));
 });

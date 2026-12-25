@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Heart, ArrowRight, ChevronLeft, ChevronRight, Star, ShieldCheck,
-  MapPin, LayoutGrid, Clock,
+  MapPin, LayoutGrid, Clock, X,
 } from 'lucide-react';
 import { IDEAS, USTALAR, ideaPhoto, avColor, initials } from '../../data/catalogData';
-import { ROOM_CATEGORIES } from '../../data/vitrinCategories';
+import { ROOM_CATEGORIES, MEGA_MENU_SERVICES } from '../../data/vitrinCategories';
 import { scheduleCloudPush } from '../../lib/cloudSync';
 import SmartSearchBar from './SmartSearchBar';
 
@@ -78,6 +78,19 @@ export default function CustomerHomeView() {
   const [saved, setSaved] = useState(readSaved);
   const catRailRef = useRef(null);
   const [catScroll, setCatScroll] = useState({ left: false, right: true });
+  const [allCatsOpen, setAllCatsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!allCatsOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') setAllCatsOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [allCatsOpen]);
 
   const updateCatScroll = useCallback(() => {
     const el = catRailRef.current;
@@ -98,7 +111,7 @@ export default function CustomerHomeView() {
     const el = catRailRef.current;
     if (!el) return;
     el.scrollBy({
-      left: dir * Math.max(240, Math.round(el.clientWidth * 0.65)),
+      left: dir * Math.max(260, el.clientWidth),
       behavior: 'smooth',
     });
   };
@@ -186,6 +199,22 @@ export default function CustomerHomeView() {
         >
           {VITRIN_CATEGORIES.map((c) => {
             const Icon = c.icon;
+            if (c.key === 'all') {
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  className="lz-v-cat is-mobile-only"
+                  onClick={() => setAllCatsOpen(true)}
+                >
+                  <span className="lz-v-cat-ic" aria-hidden="true">
+                    <Icon size={22} strokeWidth={1.8} />
+                  </span>
+                  <span className="lz-v-cat-lbl lz-v-lbl-pc">{c.label}</span>
+                  <span className="lz-v-cat-lbl lz-v-lbl-mob">{c.short}</span>
+                </button>
+              );
+            }
             return (
               <Link
                 key={c.key || c.label}
@@ -452,6 +481,102 @@ export default function CustomerHomeView() {
         </div>
         <div className="lz-v-footer-bottom">© 2026 Lazım</div>
       </footer>
+
+      {allCatsOpen && (
+        <div
+          className="lz-v-allcats-bg"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tüm Kategoriler"
+          onClick={() => setAllCatsOpen(false)}
+        >
+          <div className="lz-v-allcats-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="lz-v-allcats-head">
+              <div>
+                <h3>Tüm Kategoriler</h3>
+                <p>Oda, dekorasyon ve uzman hizmet kategorileri</p>
+              </div>
+              <button
+                type="button"
+                className="lz-v-allcats-close"
+                aria-label="Kapat"
+                onClick={() => setAllCatsOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="lz-v-allcats-sec">
+              <div className="lz-v-allcats-title">Yaşam Alanları</div>
+              <div className="lz-v-allcats-grid">
+                {ROOM_CATEGORIES.filter((c) => c.group === 'spaces').map((c) => {
+                  const Icon = c.icon;
+                  return (
+                    <Link
+                      key={c.key}
+                      to={c.to}
+                      className="lz-v-allcats-card"
+                      onClick={() => setAllCatsOpen(false)}
+                    >
+                      <img src={c.photo} alt="" loading="lazy" />
+                      <div className="lz-v-allcats-card-body">
+                        <strong><Icon size={13} /> {c.label}</strong>
+                        <small>{c.sub}</small>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="lz-v-allcats-sec">
+              <div className="lz-v-allcats-title">Dekorasyon &amp; Yüzeyler</div>
+              <div className="lz-v-allcats-grid">
+                {ROOM_CATEGORIES.filter((c) => c.group === 'decor').map((c) => {
+                  const Icon = c.icon;
+                  return (
+                    <Link
+                      key={c.key}
+                      to={c.to}
+                      className="lz-v-allcats-card"
+                      onClick={() => setAllCatsOpen(false)}
+                    >
+                      <img src={c.photo} alt="" loading="lazy" />
+                      <div className="lz-v-allcats-card-body">
+                        <strong><Icon size={13} /> {c.label}</strong>
+                        <small>{c.sub}</small>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="lz-v-allcats-sec">
+              <div className="lz-v-allcats-title">Hizmet &amp; Uzmanlıklar</div>
+              <div className="lz-v-allcats-services">
+                {MEGA_MENU_SERVICES.map((s) => {
+                  const Icon = s.icon;
+                  return (
+                    <Link
+                      key={s.to}
+                      to={s.to}
+                      className="lz-v-allcats-srv"
+                      onClick={() => setAllCatsOpen(false)}
+                    >
+                      <span className="lz-v-mm-ic" aria-hidden="true"><Icon size={16} /></span>
+                      <div>
+                        <strong>{s.label}</strong>
+                        <small>{s.sub}</small>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, ShoppingBag } from 'lucide-react';
+import { CheckCheck, ShoppingBag } from 'lucide-react';
 import { readMarketState, markAllNotificationsRead } from '../services/marketService';
 
 export default function NotificationBell({ role = 'customer', compact = false }) {
@@ -41,25 +41,14 @@ export default function NotificationBell({ role = 'customer', compact = false })
       <button
         type="button"
         onClick={handleToggle}
-        className={compact ? 'badge' : 'btn btn-sm'}
-        style={{
-          position: 'relative',
-          zIndex: 82,
-          cursor: 'pointer',
-          ...(compact ? { background: 'rgba(255,255,255,.14)', color: '#fff', border: 'none', padding: '5px 8px' } : {}),
-        }}
+        className={`lz-notif-btn ${compact ? 'is-compact' : ''}`}
+        aria-label={`Bildirimler (${unread})`}
         title="Bildirimler"
       >
-        <Bell size={compact ? 14 : 15} />
-        {!compact && <span>Bildirim</span>}
-        {unread > 0 && (
-          <span style={{
-            background: '#EF4444', color: '#fff', borderRadius: 99,
-            padding: '1px 6px', fontSize: 10.5, fontWeight: 800, marginLeft: compact ? 2 : 0,
-          }}>
-            {unread}
-          </span>
-        )}
+        <span className="lz-notif-emoji" aria-hidden="true">🔔</span>
+        <span className={`lz-notif-count ${unread > 0 ? 'has-unread' : ''}`}>
+          {unread}
+        </span>
       </button>
 
       {open && (

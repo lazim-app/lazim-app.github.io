@@ -11474,3 +11474,281 @@ select.btn::picker-icon,
     justify-content: center !important;
   }
 }
+
+/* =====================================================================
+   17. 3'lü Geniş Kategori Carousel, Görünür Oklar, Emoji Bildirim Zili
+       ve Mobil "Tüm Kategoriler" Görsel Alt Penceresi
+   ===================================================================== */
+
+/* 3'lü geniş carousel kartları */
+.lz-v-cats.is-carousel {
+  gap: 16px !important;
+  scroll-snap-type: x mandatory !important;
+}
+.lz-v-cats.is-carousel .lz-v-cat {
+  flex: 0 0 calc((100% - 32px) / 3) !important;
+  padding: 8px 8px 11px !important;
+  border-radius: 16px !important;
+  scroll-snap-align: start !important;
+}
+.lz-v-cats.is-carousel .lz-v-cat-thumb {
+  aspect-ratio: auto !important;
+  height: 126px !important;
+  border-radius: 10px !important;
+}
+.lz-v-cats.is-carousel .lz-v-cat-lbl {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+/* Daha belirgin kaydırma butonları (Masaüstü + Mobil) */
+.lz-v-cats-arrow {
+  display: grid !important;
+  width: 42px !important;
+  height: 42px !important;
+  background: #652CE0 !important;
+  color: #FFFFFF !important;
+  border: 2px solid #FFFFFF !important;
+  box-shadow: 0 10px 24px -6px rgba(101, 44, 224, .65) !important;
+}
+.lz-v-cats-arrow:hover {
+  background: #4C1D95 !important;
+  border-color: #FFFFFF !important;
+  color: #FFFFFF !important;
+  transform: translateY(-50%) scale(1.08) !important;
+}
+.lz-v-cats-arrow.is-prev { left: 8px !important; }
+.lz-v-cats-arrow.is-next { right: 8px !important; }
+
+@media (max-width: 960px) {
+  .lz-v-cats.is-carousel {
+    gap: 10px !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-cat {
+    flex: 0 0 calc((100% - 20px) / 3) !important;
+    padding: 5px 5px 8px !important;
+    border-radius: 12px !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-cat-thumb {
+    height: 74px !important;
+    border-radius: 8px !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-lbl-mob {
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+  .lz-v-cats-arrow {
+    display: grid !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .lz-v-cats-arrow svg {
+    width: 16px;
+    height: 16px;
+  }
+  .lz-v-cats-arrow.is-prev { left: 2px !important; }
+  .lz-v-cats-arrow.is-next { right: 2px !important; }
+}
+@media (max-width: 520px) {
+  .lz-v-cats.is-carousel {
+    gap: 8px !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-cat {
+    flex: 0 0 calc((100% - 16px) / 3) !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-cat-thumb {
+    height: 66px !important;
+  }
+  .lz-v-cats.is-carousel .lz-v-lbl-mob {
+    font-size: 10.5px !important;
+  }
+}
+
+/* Sağ Üst Emoji Bildirim Butonu + Sayaç (0 / 1+) */
+.lz-notif-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px solid #E4DAF5;
+  background: #F7F5FC;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 82;
+  padding: 0;
+  transition: background-color .16s ease, border-color .16s ease, transform .14s ease;
+}
+.lz-notif-btn:hover {
+  background: #EEEAFB;
+  border-color: #652CE0;
+  transform: translateY(-1px);
+}
+.lz-notif-btn.is-compact {
+  width: 36px;
+  height: 36px;
+}
+.lz-notif-emoji {
+  font-size: 19px;
+  line-height: 1;
+}
+.lz-notif-btn.is-compact .lz-notif-emoji {
+  font-size: 17px;
+}
+.lz-notif-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #EDE7FA;
+  color: #4C1D95;
+  border: 2px solid #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+.lz-notif-count.has-unread {
+  background: #EF4444;
+  color: #FFFFFF;
+}
+
+/* Mobil "Tüm Kategoriler" Görsel Alt Penceresi */
+.lz-v-allcats-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 145;
+  background: rgba(16, 12, 28, .58);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.lz-v-allcats-sheet {
+  width: 100%;
+  max-width: 680px;
+  max-height: 84dvh;
+  overflow-y: auto;
+  background: #FFFFFF;
+  border-radius: 22px 22px 0 0;
+  padding: 18px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -16px 44px rgba(16, 12, 28, .28);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lz-v-allcats-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #F0EBF9;
+}
+.lz-v-allcats-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #191922;
+}
+.lz-v-allcats-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #5E5E72;
+}
+.lz-v-allcats-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #E4DAF5;
+  background: #F7F5FC;
+  color: #191922;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.lz-v-allcats-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lz-v-allcats-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #652CE0;
+}
+.lz-v-allcats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lz-v-allcats-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ECE9F4;
+  border-radius: 12px;
+  overflow: hidden;
+  text-decoration: none;
+  background: #FFFFFF;
+}
+.lz-v-allcats-card img {
+  width: 100%;
+  height: 88px;
+  object-fit: cover;
+  display: block;
+}
+.lz-v-allcats-card-body {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lz-v-allcats-card-body strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #191922;
+}
+.lz-v-allcats-card-body strong svg {
+  color: #652CE0;
+  flex: none;
+}
+.lz-v-allcats-card-body small {
+  font-size: 11px;
+  color: #5E5E72;
+}
+.lz-v-allcats-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.lz-v-allcats-srv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid #ECE9F4;
+  border-radius: 12px;
+  text-decoration: none;
+  background: #FAF9FD;
+}
+.lz-v-allcats-srv strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #191922;
+}
+.lz-v-allcats-srv small {
+  display: block;
+  font-size: 11px;
+  color: #5E5E72;
+}
