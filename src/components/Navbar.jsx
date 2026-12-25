@@ -95,6 +95,12 @@ export default function Navbar() {
     setHeaderQuery('');
   };
 
+  const isPro = user?.role === 'provider' || user?.role === 'architect' || user?.role === 'seller';
+  const isRealUser = Boolean(user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
+  const isAdmin = Boolean(
+    isRealUser && (user?.role === 'admin' || (userRoles || []).some(r => r.role_code === 'admin' && r.status === 'active'))
+  );
+
   const desktopNavItems = isPro
     ? [
         { to: '/', label: 'Panel', end: true },
@@ -118,12 +124,6 @@ export default function Navbar() {
   const fullDesktopNav = isAdmin
     ? [...desktopNavItems, { to: '/admin', label: 'Admin' }]
     : desktopNavItems;
-
-  const isPro = user?.role === 'provider' || user?.role === 'architect' || user?.role === 'seller';
-  const isRealUser = Boolean(user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
-  const isAdmin = Boolean(
-    isRealUser && (user?.role === 'admin' || (userRoles || []).some(r => r.role_code === 'admin' && r.status === 'active'))
-  );
   const baseNav = isPro ? PROVIDER_NAV : CUSTOMER_NAV;
   const nav = isAdmin
     ? [...baseNav, { group: 'YÖNETİM', items: [{ to: '/admin', label: 'Yönetici Paneli', short: 'Admin', icon: ShieldCheck }] }]

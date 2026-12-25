@@ -68,6 +68,8 @@ test('corporate Home V2 layout keeps 2-row Lazım header, 3 feature cards, and n
   assert.match(navSrc, /Mesajlar/);
   assert.match(navSrc, /Lazım AI/);
   assert.doesNotMatch(navSrc, /Premium Üye/);
+  assert.ok(navSrc.indexOf('const isPro') < navSrc.indexOf('const desktopNavItems'));
+  assert.ok(navSrc.indexOf('const isAdmin') < navSrc.indexOf('const fullDesktopNav'));
 
   assert.match(css, /\.lz-hv2-assist-bar\s*\{\s*position:\s*static;/);
   assert.match(css, /\.lz-hv2-trio/);
