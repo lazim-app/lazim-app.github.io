@@ -194,6 +194,9 @@ test('Security, Studio default collapsed categories, compact select, and mobile 
   assert.ok(layer.length > 0, 'Compact select & drawer CSS block must exist');
   assert.match(layer, /appearance:\s*none\s*!important;/);
   assert.match(layer, /height:\s*40px\s*!important;/);
+  assert.match(layer, /line-height:\s*1\.2\s*!important;/);
+  assert.match(layer, /overflow:\s*hidden\s*!important;/);
+  assert.match(layer, /::picker-icon[\s\S]*display:\s*none\s*!important;/);
   assert.match(layer, /\.lz-lux-drawer-bg\s*\{\s*z-index:\s*140\s*!important;/);
   assert.match(layer, /\.lz-lux-drawer\s+\.lz-lux-nav-inner\s*\{[^}]*overflow-y:\s*auto\s*!important;/);
   assert.match(layer, /\.main-area\s*\{\s*padding-bottom:\s*calc\(108px/);
