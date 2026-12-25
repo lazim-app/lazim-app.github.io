@@ -105,9 +105,10 @@ function getNeutralLuminanceMap(origTex) {
 function getContactShadowTexture() {
   if (TEX_CACHE.has('contact:ao')) return TEX_CACHE.get('contact:ao');
   const [c, ctx] = makeCanvas(128, 128);
-  const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
-  g.addColorStop(0, 'rgba(18, 15, 12, 0.30)');
-  g.addColorStop(0.55, 'rgba(18, 15, 12, 0.14)');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  g.addColorStop(0, 'rgba(18, 15, 12, 0.52)');
+  g.addColorStop(0.34, 'rgba(18, 15, 12, 0.34)');
+  g.addColorStop(0.68, 'rgba(18, 15, 12, 0.14)');
   g.addColorStop(1, 'rgba(18, 15, 12, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
@@ -115,6 +116,96 @@ function getContactShadowTexture() {
   tex.needsUpdate = true;
   TEX_CACHE.set('contact:ao', tex);
   return tex;
+}
+
+// Mimari duvar-zemin birleşim hattı için sıfır-maliyetli çevre gölgeleme (AO) dokusu
+function getFloorAoTexture() {
+  if (TEX_CACHE.has('room:floor-ao')) return TEX_CACHE.get('room:floor-ao');
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.clearRect(0, 0, 256, 256);
+  const edge = 36;
+  const gTop = ctx.createLinearGradient(0, 0, 0, edge);
+  gTop.addColorStop(0, 'rgba(20, 16, 12, 0.62)');
+  gTop.addColorStop(0.45, 'rgba(20, 16, 12, 0.24)');
+  gTop.addColorStop(1, 'rgba(20, 16, 12, 0.0)');
+  ctx.fillStyle = gTop;
+  ctx.fillRect(0, 0, 256, edge);
+
+  const gBot = ctx.createLinearGradient(0, 256, 0, 256 - edge);
+  gBot.addColorStop(0, 'rgba(20, 16, 12, 0.62)');
+  gBot.addColorStop(0.45, 'rgba(20, 16, 12, 0.24)');
+  gBot.addColorStop(1, 'rgba(20, 16, 12, 0.0)');
+  ctx.fillStyle = gBot;
+  ctx.fillRect(0, 256 - edge, 256, edge);
+
+  const gLeft = ctx.createLinearGradient(0, 0, edge, 0);
+  gLeft.addColorStop(0, 'rgba(20, 16, 12, 0.62)');
+  gLeft.addColorStop(0.45, 'rgba(20, 16, 12, 0.24)');
+  gLeft.addColorStop(1, 'rgba(20, 16, 12, 0.0)');
+  ctx.fillStyle = gLeft;
+  ctx.fillRect(0, 0, edge, 256);
+
+  const gRight = ctx.createLinearGradient(256, 0, 256 - edge, 0);
+  gRight.addColorStop(0, 'rgba(20, 16, 12, 0.62)');
+  gRight.addColorStop(0.45, 'rgba(20, 16, 12, 0.24)');
+  gRight.addColorStop(1, 'rgba(20, 16, 12, 0.0)');
+  ctx.fillStyle = gRight;
+  ctx.fillRect(256 - edge, 0, edge, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  TEX_CACHE.set('room:floor-ao', tex);
+  return tex;
+}
+
+// Sıvalı mat duvarlar için mikro pürüz normal haritası
+function getWallPlasterNormal() {
+  if (TEX_CACHE.has('wall:plaster-n')) return TEX_CACHE.get('wall:plaster-n');
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 3200; i++) {
+    const x = (i * 53 + (i % 7) * 11) % 128;
+    const y = (i * 97 + (i % 5) * 13) % 128;
+    const v = 114 + ((i * 29) % 28);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  const nTex = heightCanvasToNormalTex(c, 0.85, 6, 4);
+  TEX_CACHE.set('wall:plaster-n', nTex);
+  return nTex;
+}
+
+// Mimari iç mekân IBL ışık kubbesi (pencere softbox + tavan yansıması + sıcak zemin bounce)
+export function createArchitecturalEnvScene() {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#282A30');
+
+  const addPanel = (w, h, color, intensity, pos, rot) => {
+    const geo = new THREE.PlaneGeometry(w, h);
+    const col = new THREE.Color(color).multiplyScalar(intensity);
+    const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...pos);
+    mesh.rotation.set(...rot);
+    envScene.add(mesh);
+  };
+
+  // Ana pencere gün ışığı softbox'ı (-X tarafı)
+  addPanel(7, 5, '#FFF5E4', 3.8, [-9, 2.5, 0], [0, Math.PI / 2, 0]);
+  // Tavan yumuşak gökyüzü dolgusu
+  addPanel(14, 14, '#EEF4FF', 1.65, [0, 8, 0], [Math.PI / 2, 0, 0]);
+  // Karşı duvar stüdyo yumuşak yansıması
+  addPanel(10, 6, '#E8ECF4', 1.15, [9, 2.2, 0], [0, -Math.PI / 2, 0]);
+  // Ön ve arka yumuşak stüdyo doldurma panelleri
+  addPanel(12, 6, '#F4EEE6', 0.9, [0, 2.5, -9], [0, 0, 0]);
+  addPanel(10, 5, '#DCE4F0', 0.72, [0, 2.4, 9], [0, Math.PI, 0]);
+  // Sıcak ahşap/kum zemin sekme ışığı (bounce)
+  addPanel(16, 16, '#C8B89E', 0.52, [0, -4.5, 0], [-Math.PI / 2, 0, 0]);
+  // İnce sıcak vurgu şeridi (pirinç/mermer parlamaları için)
+  addPanel(2.4, 5.5, '#FFE4BC', 2.4, [-6.5, 3.2, 6.2], [0, Math.PI * 0.74, 0]);
+
+  return envScene;
 }
 
 function makeCanvas(w, h) {
@@ -310,11 +401,48 @@ export function getFloorMaterial(finishId, roomW = 5.6, roomD = 4.5, floorHex = 
   }
 
   const map = finalizeTex(c, repX, repY, true);
-  const matOpts = { map, roughness, metalness };
+  const isWood = finishId === 'oak_herringbone' || finishId === 'walnut' || finishId === 'natural_oak' || finishId === 'white_ash';
+  const isMarble = finishId === 'marble' || finishId === 'dark_marble';
+  const isCeramic = finishId === 'ceramic' || finishId === 'terrazzo' || finishId === 'hexagon_tile' || finishId === 'travertine';
+  const isCarpet = finishId === 'carpet_floor';
+  const normalStrength = isWood ? 0.65 : isMarble ? 0.25 : isCeramic ? 0.4 : isCarpet ? 0.75 : 0.9;
+  const normalMap = heightCanvasToNormalTex(c, normalStrength, repX, repY);
+
+  let clearcoat = 0.06;
+  let clearcoatRoughness = 0.65;
+  let envMapIntensity = 0.9;
+  if (isMarble) {
+    clearcoat = 0.42;
+    clearcoatRoughness = 0.16;
+    envMapIntensity = 1.25;
+  } else if (isWood) {
+    clearcoat = 0.24;
+    clearcoatRoughness = 0.34;
+    envMapIntensity = 1.1;
+  } else if (isCeramic) {
+    clearcoat = 0.3;
+    clearcoatRoughness = 0.24;
+    envMapIntensity = 1.15;
+  } else if (isCarpet) {
+    clearcoat = 0.0;
+    clearcoatRoughness = 1.0;
+    envMapIntensity = 0.65;
+  }
+
+  const matOpts = {
+    map,
+    normalMap,
+    normalScale: new THREE.Vector2(isWood ? 0.45 : isMarble ? 0.22 : 0.38, isWood ? 0.45 : isMarble ? 0.22 : 0.38),
+    roughness,
+    metalness,
+    clearcoat,
+    clearcoatRoughness,
+    envMapIntensity,
+  };
   if (floorHex && /^#[0-9a-fA-F]{6}$/.test(floorHex)) {
     matOpts.color = new THREE.Color(floorHex);
   }
-  const mat = new THREE.MeshStandardMaterial(matOpts);
+  const mat = new THREE.MeshPhysicalMaterial(matOpts);
   TEX_CACHE.set(key, mat);
   return mat;
 }
@@ -551,8 +679,11 @@ export function getWallMaterial(hex = '#EFECE3', wallFinish = 'matte') {
   }
   return new THREE.MeshStandardMaterial({
     color: new THREE.Color(hex),
-    roughness: 0.84,
+    normalMap: getWallPlasterNormal(),
+    normalScale: new THREE.Vector2(0.14, 0.14),
+    roughness: 0.86,
     metalness: 0.02,
+    envMapIntensity: 0.85,
   });
 }
 
@@ -678,6 +809,22 @@ export function buildArchitecturalRoom({
   // Floor slab (tıklanınca Zemin sekmesi açılır)
   const floorMesh = addMesh(g, new THREE.BoxGeometry(width + t * 2, 0.12, depth + t * 2), floorMat, 0, -0.06, 0, false, true);
   tagSurface(floorMesh, 'floor');
+
+  // Mimari duvar-zemin birleşim hattı AO gölgeleme katmanı (raycast dışı)
+  const aoPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, depth),
+    new THREE.MeshBasicMaterial({
+      map: getFloorAoTexture(),
+      transparent: true,
+      opacity: lightMode === 'night' ? 0.34 : 0.24,
+      depthWrite: false,
+    })
+  );
+  aoPlane.rotation.x = -Math.PI / 2;
+  aoPlane.position.y = 0.003;
+  aoPlane.renderOrder = 1;
+  aoPlane.raycast = () => {};
+  g.add(aoPlane);
 
   // Pencereden zemine vuran gerçekçi gün / sabah / altın saat ışık huzmesi
   if (!archState.curtainClosed && (lightMode === 'morning' || lightMode === 'sunset')) {

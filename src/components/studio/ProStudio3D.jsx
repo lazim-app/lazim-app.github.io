@@ -2,12 +2,16 @@ import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   Search, Plus, RotateCw, Copy, Trash2, Undo2, Camera, ShoppingCart,
   Sun, Sunrise, Sunset, Moon, Box, Grid, RefreshCw, FileCheck2, Power, DoorOpen,
   Lightbulb, Tv, Blinds, X, Palette, ChevronDown, ChevronRight,
-  Save, FolderOpen, ListChecks, Move3d,
+  Save, FolderOpen, ListChecks, Move3d, Sparkles, HelpCircle,
 } from 'lucide-react';
 import {
   STUDIO_CATEGORIES, MODEL_CATALOG, RAL_SWATCHES, WALL_FINISHES,
@@ -15,7 +19,7 @@ import {
 } from './studioCatalog';
 import {
   buildArchitecturalRoom, updateRoomCutaway, buildFurnitureMesh, applyItemInteractiveState,
-  stepStudioAnimations, tryUpgradeWithRealGlb, applyPbrColorAndSurface,
+  stepStudioAnimations, tryUpgradeWithRealGlb, applyPbrColorAndSurface, createArchitecturalEnvScene,
 } from './studioPbrEngine';
 import { RAL_CLASSIC_213, searchRalColors } from '../../data/ralPalette';
 import RalPaletteModal from './RalPaletteModal';
@@ -29,62 +33,78 @@ const nextId = () => `it-${Date.now()}-${uidSeq++}`;
 const LIGHT_MODES = {
   morning: {
     bg: '#DCE1E6',
-    exposure: 1.07,
-    envInt: 0.68,
+    exposure: 1.04,
+    envInt: 0.72,
     sunPos: [-7.4, 3.8, 2.8],
-    sunInt: 2.65,
+    sunInt: 2.55,
     sunCol: '#FFE7C2',
     hemiSky: '#F0F7FF',
     hemiGnd: '#CFC8BC',
-    hemiInt: 0.84,
+    hemiInt: 0.8,
     fillCol: '#DCEBFF',
-    fillInt: 0.45,
-    lampMult: 0.14,
+    fillInt: 0.42,
+    winCol: '#FFF3DC',
+    winInt: 2.8,
+    bloomStrength: 0,
+    bloomThreshold: 1.85,
+    lampMult: 0.18,
     label: 'Sabah',
   },
   day: {
     bg: '#D7D1C6',
-    exposure: 1.1,
-    envInt: 0.78,
+    exposure: 1.08,
+    envInt: 0.82,
     sunPos: [-3.2, 9.2, 3.4],
-    sunInt: 2.95,
+    sunInt: 2.85,
     sunCol: '#FFFFFF',
     hemiSky: '#FFFFFF',
     hemiGnd: '#D5CDC0',
-    hemiInt: 0.94,
+    hemiInt: 0.88,
     fillCol: '#EDF4FF',
-    fillInt: 0.56,
-    lampMult: 0.08,
+    fillInt: 0.5,
+    winCol: '#F7FAFF',
+    winInt: 3.1,
+    bloomStrength: 0,
+    bloomThreshold: 1.85,
+    lampMult: 0.12,
     label: 'Öğle',
   },
   sunset: {
     bg: '#BFA288',
     exposure: 1.02,
-    envInt: 0.4,
+    envInt: 0.44,
     sunPos: [-9.2, 1.8, 0.8],
-    sunInt: 3.85,
+    sunInt: 3.65,
     sunCol: '#FF8C3B',
     hemiSky: '#FFBE7B',
     hemiGnd: '#4A3428',
-    hemiInt: 0.46,
+    hemiInt: 0.44,
     fillCol: '#FFAE66',
-    fillInt: 0.24,
-    lampMult: 0.95,
+    fillInt: 0.22,
+    winCol: '#FFAE63',
+    winInt: 3.2,
+    bloomStrength: 0,
+    bloomThreshold: 1.85,
+    lampMult: 1.0,
     label: 'Altın Saat',
   },
   night: {
     bg: '#0B0E17',
-    exposure: 0.95,
-    envInt: 0.07,
+    exposure: 0.98,
+    envInt: 0.09,
     sunPos: [-4.2, 6.2, 3.2],
-    sunInt: 0.14,
+    sunInt: 0.16,
     sunCol: '#4C6CA8',
     hemiSky: '#131B2E',
     hemiGnd: '#0A0C12',
-    hemiInt: 0.14,
+    hemiInt: 0.16,
     fillCol: '#243252',
-    fillInt: 0.04,
-    lampMult: 2.35,
+    fillInt: 0.05,
+    winCol: '#3A5380',
+    winInt: 0.75,
+    bloomStrength: 0.12,
+    bloomThreshold: 1.85,
+    lampMult: 2.15,
     label: 'Akşam',
   },
 };
@@ -117,6 +137,74 @@ const INSPECTOR_TABS = [
   { id: 'ceiling', label: 'Tavan' },
   { id: 'item', label: 'Eşya' },
 ];
+
+const ROOM_SIZE_PRESETS = [
+  { id: 'small', label: 'Küçük', sub: '4.0×3.5 m', width: 4.0, depth: 3.5, height: 2.8 },
+  { id: 'medium', label: 'Orta', sub: '5.6×4.5 m', width: 5.6, depth: 4.5, height: 2.85 },
+  { id: 'wide', label: 'Geniş', sub: '6.8×5.4 m', width: 6.8, depth: 5.4, height: 2.95 },
+  { id: 'large', label: 'Büyük', sub: '8.5×6.5 m', width: 8.5, depth: 6.5, height: 3.05 },
+];
+
+const STUDIO_GUIDE_KEY = 'lazim_studio_guide_seen_v1';
+
+const STUDIO_GUIDE_STEPS = [
+  {
+    id: 'handles',
+    badge: '3B Sahne & Duvar Tutamaçları',
+    title: 'Duvarları Sürükleyerek Odayı Büyüt / Daralt',
+    desc: 'Odanın dış kenarlarındaki mor-beyaz tutamaçları tutup çekerek duvarları 10 cm adımlarla genişletip daraltabilirsin. Duvar, zemin veya eşyalara tıklayarak da doğrudan seçim yapabilirsin.',
+  },
+  {
+    id: 'left',
+    badge: 'Sol Katalog Paneli',
+    title: '103 Ürünlük Mobilya & Dekor Kütüphanesi',
+    desc: 'Soldaki kategorileri aç, beğendiğin koltuk, masa veya aydınlatmaya tıkla ya da doğrudan 3B odaya sürükleyip bırak.',
+  },
+  {
+    id: 'toolbar',
+    badge: 'Üst Araç Çubuğu',
+    title: '3B/2B Görünüm, Işık Modları & Teklif Al',
+    desc: 'Üst çubuktan 3B / 2B Plan geçişi yap, Sabah–Akşam ışığını ve HD Işık modunu değiştir, tasarımını kaydet veya ustalardan Teklif Al.',
+  },
+  {
+    id: 'right',
+    badge: 'Sağ Ayar Paneli',
+    title: 'Hazır Oda Boyutları, 213 RAL Rengi & Kaplamalar',
+    desc: 'Oda sekmesinden tek tıkla Küçük–Büyük boyut seç veya cm değeri gir; Duvar, Zemin, Tavan ve Eşya sekmelerinden RAL boya ve kaplama uygula.',
+  },
+];
+
+function getCameraPoseForRoom(cfg, mode = '3d') {
+  const span = Math.max(cfg?.width || 6.8, cfg?.depth || 5.4);
+  const maxDist = Math.max(18, span * 2.8);
+  if (mode === '2d') {
+    return {
+      pos: [0, Math.max(9.6, span * 1.65), 0.01],
+      target: [0, 0, 0],
+      maxDist,
+    };
+  }
+  const scale = Math.max(1.0, span / 5.6);
+  return {
+    pos: [6.05 * scale, 3.95 * (0.85 + 0.15 * scale), 6.45 * scale],
+    target: [-0.15, 0.9, -0.2],
+    maxDist,
+  };
+}
+
+function syncWallHandles(group, cfg) {
+  if (!group || !cfg) return;
+  const hw = cfg.width / 2;
+  const hd = cfg.depth / 2;
+  const offset = 0.36;
+  group.children.forEach((h) => {
+    const dir = h.userData?.wallHandle;
+    if (dir === 'east') h.position.set(hw + offset, 0.07, 0);
+    else if (dir === 'west') h.position.set(-hw - offset, 0.07, 0);
+    else if (dir === 'south') h.position.set(0, 0.07, hd + offset);
+    else if (dir === 'north') h.position.set(0, 0.07, -hd - offset);
+  });
+}
 
 const LAMP_TYPES = new Set(['chandelier', 'pendantTriple', 'floorLamp', 'tableLamp', 'wallSconce', 'spot_light', 'led_strip', 'fireplace']);
 const OPENABLE_TYPES = new Set(['wardrobe', 'kitchenCabinet', 'bathVanity', 'curtain', 'dresser', 'shoeCabinet', 'fridge']);
@@ -162,11 +250,17 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
   const sunRef = useRef(null);
   const hemiRef = useRef(null);
   const fillRef = useRef(null);
+  const windowLightRef = useRef(null);
+  const composerRef = useRef(null);
+  const bloomPassRef = useRef(null);
   const roomGroupRef = useRef(null);
+  const wallHandlesGroupRef = useRef(null);
+  const handleBaseMatRef = useRef(null);
   const itemsGroupRef = useRef(null);
   const ringRef = useRef(null);
   const meshMapRef = useRef(new Map());
   const dragStateRef = useRef(null);
+  const wallDragRef = useRef(null);
   const activeUntilRef = useRef(0);
   const bumpRender = useCallback((ms = 1400) => {
     activeUntilRef.current = Math.max(activeUntilRef.current, performance.now() + ms);
@@ -213,6 +307,69 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
   const [subCatFilter, setSubCatFilter] = useState({});
   const [searchQ, setSearchQ] = useState('');
   const [showGrid, setShowGrid] = useState(false);
+  const [highQuality, setHighQuality] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 960 : true));
+  const [wallResizing, setWallResizing] = useState(null);
+  const [guideStep, setGuideStep] = useState(() => {
+    try {
+      return localStorage.getItem(STUDIO_GUIDE_KEY) ? -1 : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const guideOpenRef = useRef(guideStep >= 0);
+  guideOpenRef.current = guideStep >= 0;
+  const guideStepRef = useRef(guideStep);
+  guideStepRef.current = guideStep;
+  const [handlePins, setHandlePins] = useState([]);
+  const closeGuide = useCallback(() => {
+    setGuideStep(-1);
+    setHandlePins([]);
+    try { localStorage.setItem(STUDIO_GUIDE_KEY, '1'); } catch {}
+  }, []);
+  const openGuide = useCallback(() => setGuideStep(0), []);
+  useEffect(() => {
+    if (guideStep === 3) setRightTab('room');
+  }, [guideStep]);
+  useEffect(() => {
+    if (guideStep !== 0) {
+      setHandlePins([]);
+      return undefined;
+    }
+    const updatePins = () => {
+      const cam = cameraRef.current;
+      const el = mountRef.current;
+      const cfg = roomCfgRef.current;
+      if (!cam || !el || !cfg) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w < 10 || h < 10) return;
+      cam.updateMatrixWorld();
+      const defs = [
+        { id: 'south', pos: [0, 0.14, cfg.depth / 2 + 0.36], label: '↕ Derinliği Daralt / Genişlet' },
+        { id: 'east', pos: [cfg.width / 2 + 0.36, 0.14, 0], label: '↔ Genişliği Daralt / Genişlet' },
+      ];
+      const next = defs.map((d) => {
+        const v = new THREE.Vector3(...d.pos).project(cam);
+        const rawX = (v.x * 0.5 + 0.5) * w;
+        const rawY = (-v.y * 0.5 + 0.5) * h;
+        return {
+          id: d.id,
+          x: Math.max(95, Math.min(w - 95, Math.round(rawX))),
+          y: Math.max(64, Math.min(h - 28, Math.round(rawY))),
+          label: d.label,
+        };
+      });
+      setHandlePins(next);
+    };
+    const t = setTimeout(updatePins, 180);
+    const raf = requestAnimationFrame(updatePins);
+    window.addEventListener('resize', updatePins);
+    return () => {
+      clearTimeout(t);
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updatePins);
+    };
+  }, [guideStep, roomCfg.width, roomCfg.depth, sceneReadyTick]);
   const [mobileOrbit, setMobileOrbit] = useState(false);
   const [savedDesigns, setSavedDesigns] = useState(() => readLocalDesigns());
   const [designsModalOpen, setDesignsModalOpen] = useState(false);
@@ -238,6 +395,8 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
   viewModeRef.current = viewMode;
   const lightModeRef = useRef(lightMode);
   lightModeRef.current = lightMode;
+  const highQualityRef = useRef(highQuality);
+  highQualityRef.current = highQuality;
 
   const isArchSelected = Boolean(selectedId && String(selectedId).startsWith('arch:'));
   const selectedItem = useMemo(() => (isArchSelected ? null : items.find(i => i.id === selectedId) || null), [items, selectedId, isArchSelected]);
@@ -300,6 +459,32 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     });
     setItems(makePresetItems(name));
     setSelectedId(null);
+    const cam = cameraRef.current;
+    const ctl = controlsRef.current;
+    if (cam && ctl) {
+      const pose = getCameraPoseForRoom(p, viewModeRef.current);
+      cam.position.set(...pose.pos);
+      ctl.target.set(...pose.target);
+      ctl.maxDistance = pose.maxDist;
+      ctl.update();
+    }
+  };
+
+  const applyRoomSizePreset = (preset) => {
+    setRoomCfg((c) => {
+      const next = { ...c, width: preset.width, depth: preset.depth, height: preset.height };
+      const cam = cameraRef.current;
+      const ctl = controlsRef.current;
+      if (cam && ctl) {
+        const pose = getCameraPoseForRoom(next, viewModeRef.current);
+        cam.position.set(...pose.pos);
+        ctl.target.set(...pose.target);
+        ctl.maxDistance = pose.maxDist;
+        ctl.update();
+      }
+      return next;
+    });
+    bumpRender(1400);
   };
 
   const addModelAt = useCallback((type, x = 0, z = 0) => {
@@ -367,16 +552,11 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const cam = cameraRef.current;
     const ctl = controlsRef.current;
     if (!cam || !ctl) return;
-    if (mode === '2d') {
-      cam.position.set(0, 9.6, 0.01);
-      ctl.target.set(0, 0, 0);
-      ctl.enableRotate = false;
-    } else {
-      // Geniş, aydınlık ve anlaşılır mimari iç mekân perspektifi
-      cam.position.set(5.4, 3.55, 5.75);
-      ctl.target.set(-0.15, 0.9, -0.2);
-      ctl.enableRotate = true;
-    }
+    const pose = getCameraPoseForRoom(roomCfgRef.current, mode);
+    cam.position.set(...pose.pos);
+    ctl.target.set(...pose.target);
+    ctl.maxDistance = pose.maxDist;
+    ctl.enableRotate = mode !== '2d';
     ctl.update();
   }, [viewMode]);
 
@@ -390,7 +570,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileInit ? 1.35 : 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = LIGHT_MODES.day.exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = '';
@@ -402,17 +582,24 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environmentIntensity = LIGHT_MODES.day.envInt;
     sceneRef.current = scene;
-    // İlk açılıştaki donmayı önlemek için ağır PMREM çevre haritasını sahne çizildikten sonra üret
+    // İlk açılıştaki donmayı önlemek için mimari stüdyo PMREM çevre haritasını sahne çizildikten sonra üret
     const pmremTimer = setTimeout(() => {
       try {
         if (!sceneRef.current) return;
-        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-        bumpRender(800);
+        const envScene = createArchitecturalEnvScene();
+        const envRT = pmrem.fromScene(envScene, 0.04);
+        scene.environment = envRT.texture;
+        envScene.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+        bumpRender(900);
       } catch {}
-    }, 140);
+    }, 120);
 
-    const camera = new THREE.PerspectiveCamera(38, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.1, 60);
-    camera.position.set(5.4, 3.55, 5.75);
+    const initPose = getCameraPoseForRoom(roomCfgRef.current, viewModeRef.current);
+    const camera = new THREE.PerspectiveCamera(38, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.1, 80);
+    camera.position.set(...initPose.pos);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -420,8 +607,8 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     controls.minDistance = 2.4;
-    controls.maxDistance = 14.5;
-    controls.target.set(-0.15, 0.9, -0.2);
+    controls.maxDistance = initPose.maxDist;
+    controls.target.set(...initPose.target);
     controls.update();
     controls.addEventListener('change', () => bumpRender(900));
     controlsRef.current = controls;
@@ -433,7 +620,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const sun = new THREE.DirectionalLight(LIGHT_MODES.day.sunCol, LIGHT_MODES.day.sunInt);
     sun.position.set(...LIGHT_MODES.day.sunPos);
     sun.castShadow = true;
-    const smSize = isMobileInit ? 1024 : 1536;
+    const smSize = isMobileInit ? 1024 : 2048;
     sun.shadow.mapSize.set(smSize, smSize);
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 24;
@@ -441,7 +628,9 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     sun.shadow.camera.right = 6.2;
     sun.shadow.camera.top = 6.2;
     sun.shadow.camera.bottom = -6.2;
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.025;
+    sun.shadow.radius = 3.5;
     scene.add(sun);
     sunRef.current = sun;
 
@@ -450,9 +639,88 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     scene.add(fill);
     fillRef.current = fill;
 
+    // Pencereden içeri yayılan gerçekçi yumuşak alan ışığı (RectAreaLight)
+    let windowLight = null;
+    try {
+      RectAreaLightUniformsLib.init();
+      const initCfg = roomCfgRef.current;
+      const winW = Math.min(2.0, initCfg.depth * 0.48);
+      const winH = Math.min(1.85, initCfg.height * 0.68);
+      windowLight = new THREE.RectAreaLight(LIGHT_MODES.day.winCol, LIGHT_MODES.day.winInt, winW, winH);
+      windowLight.position.set(-initCfg.width / 2 + 0.14, initCfg.height * 0.54, 0);
+      windowLight.lookAt(0, initCfg.height * 0.42, 0);
+      scene.add(windowLight);
+      windowLightRef.current = windowLight;
+    } catch {}
+
+    // Masaüstü uyarlanabilir HDR Post-Processing (RenderPass + hafif UnrealBloomPass + OutputPass)
+    let composer = null;
+    let bloomPass = null;
+    let composerTarget = null;
+    if (!isMobileInit && renderer.capabilities.isWebGL2) {
+      try {
+        const initW = Math.max(1, container.clientWidth);
+        const initH = Math.max(1, container.clientHeight);
+        composerTarget = new THREE.WebGLRenderTarget(initW, initH, {
+          type: THREE.HalfFloatType,
+          samples: 4,
+        });
+        composer = new EffectComposer(renderer, composerTarget);
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(initW, initH);
+        composer.addPass(new RenderPass(scene, camera));
+        bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(initW, initH),
+          LIGHT_MODES.day.bloomStrength,
+          0.18,
+          LIGHT_MODES.day.bloomThreshold
+        );
+        composer.addPass(bloomPass);
+        composer.addPass(new OutputPass());
+        composerRef.current = composer;
+        bloomPassRef.current = bloomPass;
+      } catch {
+        composerRef.current = null;
+        bloomPassRef.current = null;
+      }
+    }
+
     const roomGroup = new THREE.Group();
     scene.add(roomGroup);
     roomGroupRef.current = roomGroup;
+
+    // 4 kenarda sürüklenebilir mimari duvar genişletme/daraltma tutamaçları
+    const wallHandlesGroup = new THREE.Group();
+    wallHandlesGroup.name = 'wall-resize-handles';
+    const handleBaseMat = new THREE.MeshStandardMaterial({
+      color: '#6D28D9',
+      roughness: 0.35,
+      metalness: 0.15,
+      emissive: '#3B0764',
+      emissiveIntensity: 0.25,
+    });
+    handleBaseMatRef.current = handleBaseMat;
+    const handleCapMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
+    const handleDefs = [
+      { dir: 'east', axis: 'width', sign: 1, geo: new THREE.BoxGeometry(0.16, 0.08, 0.92), barGeo: new THREE.BoxGeometry(0.06, 0.09, 0.42) },
+      { dir: 'west', axis: 'width', sign: -1, geo: new THREE.BoxGeometry(0.16, 0.08, 0.92), barGeo: new THREE.BoxGeometry(0.06, 0.09, 0.42) },
+      { dir: 'south', axis: 'depth', sign: 1, geo: new THREE.BoxGeometry(0.92, 0.08, 0.16), barGeo: new THREE.BoxGeometry(0.42, 0.09, 0.06) },
+      { dir: 'north', axis: 'depth', sign: -1, geo: new THREE.BoxGeometry(0.92, 0.08, 0.16), barGeo: new THREE.BoxGeometry(0.42, 0.09, 0.06) },
+    ];
+    handleDefs.forEach((def) => {
+      const hg = new THREE.Group();
+      hg.userData = { wallHandle: def.dir, axis: def.axis, sign: def.sign };
+      const body = new THREE.Mesh(def.geo, handleBaseMat);
+      body.userData = { wallHandle: def.dir, axis: def.axis, sign: def.sign };
+      const bar = new THREE.Mesh(def.barGeo, handleCapMat);
+      bar.position.y = 0.008;
+      bar.userData = { wallHandle: def.dir, axis: def.axis, sign: def.sign };
+      hg.add(body, bar);
+      wallHandlesGroup.add(hg);
+    });
+    syncWallHandles(wallHandlesGroup, roomCfgRef.current);
+    scene.add(wallHandlesGroup);
+    wallHandlesGroupRef.current = wallHandlesGroup;
 
     const itemsGroup = new THREE.Group();
     scene.add(itemsGroup);
@@ -484,6 +752,13 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const pickTarget = (ev) => {
       getPointerNDC(ev);
       raycaster.setFromCamera(pointer, camera);
+      const handleHits = raycaster.intersectObjects(wallHandlesGroup.children, true);
+      if (handleHits.length > 0) {
+        const ud = handleHits[0].object.userData;
+        if (ud?.wallHandle) {
+          return { kind: 'wallHandle', dir: ud.wallHandle, axis: ud.axis, sign: ud.sign };
+        }
+      }
       const targets = [...itemsGroup.children, ...roomGroup.children];
       const hits = raycaster.intersectObjects(targets, true);
       for (const h of hits) {
@@ -515,6 +790,25 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const onPointerDown = (ev) => {
       if (ev.button !== 0) return;
       const hit = pickTarget(ev);
+      if (hit?.kind === 'wallHandle') {
+        const pt = hitFloor(ev);
+        if (pt) {
+          const cfg = roomCfgRef.current;
+          const startVal = hit.axis === 'width' ? cfg.width : cfg.depth;
+          controls.enabled = false;
+          wallDragRef.current = {
+            axis: hit.axis,
+            sign: hit.sign,
+            startVal,
+            startPtX: pt.x,
+            startPtZ: pt.z,
+            lastVal: startVal,
+          };
+          setWallResizing({ width: cfg.width, depth: cfg.depth, axis: hit.axis });
+          bumpRender(2000);
+        }
+        return;
+      }
       if (hit?.kind === 'item') {
         selectTarget(hit.id);
         if (!String(hit.id).startsWith('arch:')) {
@@ -549,8 +843,35 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     };
 
     const onPointerMove = (ev) => {
+      const wd = wallDragRef.current;
+      if (wd) {
+        const pt = hitFloor(ev);
+        if (!pt) return;
+        const delta = (wd.axis === 'width' ? pt.x - wd.startPtX : pt.z - wd.startPtZ) * wd.sign * 2;
+        const maxVal = wd.axis === 'width' ? 12.0 : 10.0;
+        const snapped = Math.round((wd.startVal + delta) * 10) / 10;
+        const nextVal = Math.max(2.0, Math.min(maxVal, +snapped.toFixed(1)));
+        if (nextVal !== wd.lastVal) {
+          wd.lastVal = nextVal;
+          const cfg = roomCfgRef.current;
+          const nextW = wd.axis === 'width' ? nextVal : cfg.width;
+          const nextD = wd.axis === 'depth' ? nextVal : cfg.depth;
+          setRoomCfg((c) => ({ ...c, [wd.axis]: nextVal }));
+          setWallResizing({ width: nextW, depth: nextD, axis: wd.axis });
+        }
+        bumpRender(1500);
+        return;
+      }
       const dr = dragStateRef.current;
-      if (!dr) return;
+      if (!dr) {
+        const hov = pickTarget(ev);
+        if (hov?.kind === 'wallHandle') {
+          renderer.domElement.style.cursor = hov.axis === 'width' ? 'ew-resize' : 'ns-resize';
+        } else {
+          renderer.domElement.style.cursor = '';
+        }
+        return;
+      }
       const pt = hitFloor(ev);
       const mesh = meshMapRef.current.get(dr.id);
       if (!pt || !mesh) return;
@@ -568,6 +889,13 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     };
 
     const onPointerUp = () => {
+      if (wallDragRef.current) {
+        controls.enabled = true;
+        wallDragRef.current = null;
+        setWallResizing(null);
+        renderer.domElement.style.cursor = '';
+        return;
+      }
       const dr = dragStateRef.current;
       if (!dr) return;
       controls.enabled = true;
@@ -591,6 +919,13 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       const w = Math.max(1, container.clientWidth);
       const h = Math.max(1, container.clientHeight);
       renderer.setSize(w, h, false);
+      if (composerRef.current) {
+        composerRef.current.setPixelRatio(renderer.getPixelRatio());
+        composerRef.current.setSize(w, h);
+      }
+      if (bloomPassRef.current) {
+        bloomPassRef.current.resolution.set(w, h);
+      }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -603,10 +938,20 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     bumpRender(2200);
     const animate = (ts = 0) => {
       rafId = requestAnimationFrame(animate);
-      const isBusy = Boolean(dragStateRef.current) || Boolean(surfacePulseRef.current.surface) || ts < activeUntilRef.current;
+      const isGuideSpotlight = guideOpenRef.current && guideStepRef.current === 0;
+      const isBusy = Boolean(dragStateRef.current) || Boolean(surfacePulseRef.current.surface) || isGuideSpotlight || ts < activeUntilRef.current;
       // Boşta ~12 FPS, etkileşim/animasyonda tam 60 FPS (mobil pil ve kaydırma akıcılığı)
       if (!isBusy && ts - lastDraw < 85) return;
       lastDraw = ts;
+      if (handleBaseMatRef.current) {
+        if (isGuideSpotlight) {
+          handleBaseMatRef.current.emissive.set('#A855F7');
+          handleBaseMatRef.current.emissiveIntensity = 0.55 + Math.sin(ts * 0.006) * 0.35;
+        } else if (handleBaseMatRef.current.emissiveIntensity !== 0.25) {
+          handleBaseMatRef.current.emissive.set('#3B0764');
+          handleBaseMatRef.current.emissiveIntensity = 0.25;
+        }
+      }
       stepStudioAnimations(itemsGroup);
       // Yumuşak ağırlıklı eşya sürükleme interpolasyonu
       const dr = dragStateRef.current;
@@ -642,7 +987,11 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       }
       updateRoomCutaway(roomGroup, camera, viewModeRef.current === '2d');
       controls.update();
-      renderer.render(scene, camera);
+      if (highQualityRef.current && composerRef.current && lightModeRef.current === 'night') {
+        composerRef.current.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     };
     animate();
 
@@ -653,6 +1002,24 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      if (windowLightRef.current) {
+        windowLightRef.current.dispose?.();
+        windowLightRef.current = null;
+      }
+      if (bloomPassRef.current) {
+        bloomPassRef.current.dispose?.();
+        bloomPassRef.current = null;
+      }
+      if (composerRef.current) {
+        composerRef.current.dispose?.();
+        composerRef.current = null;
+      }
+      if (composerTarget) composerTarget.dispose();
+      handleDefs.forEach((def) => { def.geo.dispose(); def.barGeo.dispose(); });
+      handleBaseMat.dispose();
+      handleBaseMatRef.current = null;
+      handleCapMat.dispose();
+      wallHandlesGroupRef.current = null;
       pmrem.dispose();
       controls.dispose();
       renderer.dispose();
@@ -665,6 +1032,27 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     if (!rg) return;
     while (rg.children.length) rg.remove(rg.children[0]);
     rg.add(buildArchitecturalRoom({ ...roomCfg, archState, lightMode, showGrid }));
+    if (windowLightRef.current) {
+      const wl = windowLightRef.current;
+      wl.width = Math.min(2.0, roomCfg.depth * 0.48);
+      wl.height = Math.min(1.85, roomCfg.height * 0.68);
+      wl.position.set(-roomCfg.width / 2 + 0.14, roomCfg.height * 0.54, 0);
+      wl.lookAt(0, roomCfg.height * 0.42, 0);
+    }
+    if (sunRef.current) {
+      const halfExtent = Math.max(6.2, Math.max(roomCfg.width, roomCfg.depth) * 0.78 + 1.4);
+      const sc = sunRef.current.shadow.camera;
+      sc.left = -halfExtent;
+      sc.right = halfExtent;
+      sc.top = halfExtent;
+      sc.bottom = -halfExtent;
+      sc.far = Math.max(24, halfExtent * 3.8);
+      sc.updateProjectionMatrix();
+    }
+    if (controlsRef.current) {
+      controlsRef.current.maxDistance = Math.max(18, Math.max(roomCfg.width, roomCfg.depth) * 2.8);
+    }
+    syncWallHandles(wallHandlesGroupRef.current, roomCfg);
     if (cameraRef.current) updateRoomCutaway(rg, cameraRef.current, viewModeRef.current === '2d');
     bumpRender(1500);
   }, [roomCfg, archState, lightMode, showGrid, bumpRender]);
@@ -711,6 +1099,14 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       fillRef.current.color.set(m.fillCol);
       fillRef.current.intensity = m.fillInt;
     }
+    if (windowLightRef.current) {
+      windowLightRef.current.color.set(m.winCol);
+      windowLightRef.current.intensity = m.winInt * (lightMode === 'night' ? 1.0 : (archState.curtainClosed ? 0.45 : (archState.windowOpen ? 1.2 : 1.0)));
+    }
+    if (bloomPassRef.current) {
+      bloomPassRef.current.strength = m.bloomStrength;
+      bloomPassRef.current.threshold = m.bloomThreshold;
+    }
     // Re-apply indoor lamp intensities when switching Day / Golden Hour / Night
     itemsRef.current.forEach((it) => {
       const obj = meshMapRef.current.get(it.id);
@@ -718,6 +1114,21 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     });
     bumpRender(1500);
   }, [lightMode, archState.curtainClosed, archState.windowOpen, bumpRender]);
+
+  // Sync HD Işık / Akıcı toggle with window RectAreaLight and pixel density
+  useEffect(() => {
+    if (windowLightRef.current) {
+      windowLightRef.current.visible = highQuality;
+    }
+    if (rendererRef.current) {
+      const pr = Math.min(window.devicePixelRatio || 1, highQuality ? 2 : 1.25);
+      rendererRef.current.setPixelRatio(pr);
+      if (composerRef.current) {
+        composerRef.current.setPixelRatio(pr);
+      }
+    }
+    bumpRender(1200);
+  }, [highQuality, bumpRender]);
 
   // Switch 2D / 3D camera
   useEffect(() => {
@@ -819,6 +1230,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
   // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e) => {
+      if (guideOpenRef.current) return;
       if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
       if (e.key === 'Escape') setSelectedId(null);
       if (e.key === 'Delete' && selectedIdRef.current && !String(selectedIdRef.current).startsWith('arch:')) deleteSelected();
@@ -857,8 +1269,14 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const c = cameraRef.current;
     if (!r || !s || !c) return;
     const wasRing = ringRef.current?.visible;
+    const wasHandles = wallHandlesGroupRef.current?.visible;
     if (ringRef.current) ringRef.current.visible = false;
-    r.render(s, c);
+    if (wallHandlesGroupRef.current) wallHandlesGroupRef.current.visible = false;
+    if (highQualityRef.current && composerRef.current && lightModeRef.current === 'night') {
+      composerRef.current.render();
+    } else {
+      r.render(s, c);
+    }
     const a = document.createElement('a');
     a.href = r.domElement.toDataURL('image/png');
     a.download = `lazim-3b-render-${roomName.toLowerCase()}-${Date.now()}.png`;
@@ -866,6 +1284,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     a.click();
     a.remove();
     if (ringRef.current && wasRing) ringRef.current.visible = true;
+    if (wallHandlesGroupRef.current && wasHandles !== false) wallHandlesGroupRef.current.visible = true;
     onToast?.('Temiz yüksek çözünürlüklü 3B render PNG olarak indirildi.', false);
   };
 
@@ -893,10 +1312,17 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     if (!r || !s || !c) return '';
     try {
       const wasRing = ringRef.current?.visible;
+      const wasHandles = wallHandlesGroupRef.current?.visible;
       if (ringRef.current) ringRef.current.visible = false;
-      r.render(s, c);
+      if (wallHandlesGroupRef.current) wallHandlesGroupRef.current.visible = false;
+      if (highQualityRef.current && composerRef.current && lightModeRef.current === 'night') {
+        composerRef.current.render();
+      } else {
+        r.render(s, c);
+      }
       const dataUrl = r.domElement.toDataURL('image/jpeg', 0.65);
       if (ringRef.current && wasRing) ringRef.current.visible = true;
+      if (wallHandlesGroupRef.current && wasHandles !== false) wallHandlesGroupRef.current.visible = true;
       return dataUrl;
     } catch { return ''; }
   };
@@ -1007,9 +1433,9 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
   };
 
   return (
-    <div className="lz-pro3d-shell">
+    <div className={`lz-pro3d-shell ${guideStep >= 0 ? 'is-guide-locked' : ''}`}>
       {/* SOL PANEL: 10 KATEGORİLİ + ALT KATEGORİLİ ÜRÜN KÜTÜPHANESİ */}
-      <aside className="lz-pro3d-left">
+      <aside className={`lz-pro3d-left ${guideStep === 1 ? 'lz-pro3d-guide-focus' : ''}`}>
         <div className="lz-pro3d-pane-head">
           <strong>Ürün Kütüphanesi ({MODEL_CATALOG.length})</strong>
           <small>Kategori &amp; alt kategori seç, tıkla veya 3B odaya sürükle</small>
@@ -1113,7 +1539,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
 
       {/* ORTA PANEL: GENİŞ, AYDINLIK 3B / 2B ODA SAHNESİ */}
       <section className="lz-pro3d-center">
-        <div className="lz-pro3d-toolbar">
+        <div className={`lz-pro3d-toolbar ${guideStep === 2 ? 'lz-pro3d-guide-focus' : ''}`}>
           <div className="lz-pro3d-tgroup">
             <button type="button" className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')} title="360° 3B Görünüm">
               <Box size={14} /> 3B
@@ -1148,6 +1574,22 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
             <button type="button" onClick={() => resetCamera(viewMode)} title="Kamerayı başlangıç açısına döndür">
               <RefreshCw size={14} /> Sıfırla
             </button>
+            <button
+              type="button"
+              className={highQuality ? 'on' : ''}
+              onClick={() => { setHighQuality(v => !v); bumpRender(1200); }}
+              title="Masaüstü HDR bloom ve yüksek kalite ışıklandırma"
+            >
+              <Sparkles size={14} /> {highQuality ? 'HD Işık' : 'Akıcı'}
+            </button>
+            <button
+              type="button"
+              onClick={openGuide}
+              title="Stüdyo kullanım rehberini aç"
+              aria-label="Stüdyo Rehberi"
+            >
+              <HelpCircle size={14} /> Rehber
+            </button>
           </div>
 
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -1170,7 +1612,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
         </div>
 
         <div
-          className={`lz-pro3d-viewport ${mobileOrbit ? 'orbit-unlocked' : 'orbit-scroll-safe'}`}
+          className={`lz-pro3d-viewport ${mobileOrbit ? 'orbit-unlocked' : 'orbit-scroll-safe'} ${guideStep === 0 ? 'lz-pro3d-guide-focus' : ''}`}
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleCanvasDrop}
         >
@@ -1182,7 +1624,24 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
           >
             <Move3d size={14} /> {mobileOrbit ? 'Kaydırmaya Dön' : '3B’yi Döndür'}
           </button>
-          {selectedSurface && (
+          {wallResizing && (
+            <div className="lz-pro3d-resize-badge" role="status">
+              Genişlik: {Math.round(wallResizing.width * 100)} cm × Derinlik: {Math.round(wallResizing.depth * 100)} cm · {(wallResizing.width * wallResizing.depth).toFixed(1)} m²
+            </div>
+          )}
+          {guideStep === 0 && handlePins.map((pin) => (
+            <div
+              key={pin.id}
+              className="lz-pro3d-handle-pin"
+              style={{ left: `${pin.x}px`, top: `${pin.y}px` }}
+              aria-hidden="true"
+            >
+              <span className="lz-pro3d-handle-tag">{pin.label}</span>
+              <span className="lz-pro3d-handle-arrow" />
+              <span className="lz-pro3d-handle-ring" />
+            </div>
+          ))}
+          {selectedSurface && !wallResizing && (
             <div className="lz-pro3d-surface-badge" role="status">
               <span className="lz-pro3d-surface-dot" />
               {selectedSurface === 'wall' && 'Duvar seçildi — Sağdan RAL boya veya kaplama uygula'}
@@ -1193,13 +1652,23 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
         </div>
 
         <div className="lz-pro3d-statusbar">
-          <span><strong>{roomName}</strong> · {Math.round(roomCfg.width * 100)}×{Math.round(roomCfg.depth * 100)}×{Math.round(roomCfg.height * 100)} cm ({areaM2} m²) · Duvara, zemine, tavana veya eşyaya tıkla</span>
+          <span>
+            <button
+              type="button"
+              className="lz-pro3d-dim-trigger"
+              onClick={() => setRightTab('room')}
+              title="Oda ölçülerini değiştir"
+            >
+              <strong>{roomName}</strong> · {Math.round(roomCfg.width * 100)}×{Math.round(roomCfg.depth * 100)}×{Math.round(roomCfg.height * 100)} cm ({areaM2} m²)
+            </button>
+            {' '}· Duvar tutamaçlarını sürükle veya ölçüyü değiştir
+          </span>
           <span><strong>{items.length} Parça</strong> · ≈ {totalEstCost.toLocaleString('tr-TR')} ₺</span>
         </div>
       </section>
 
       {/* SAĞ PANEL: 5 SEKMELİ SADE AYAR PANELİ (ODA · DUVAR · ZEMİN · TAVAN · EŞYA) */}
-      <aside className="lz-pro3d-right">
+      <aside className={`lz-pro3d-right ${guideStep === 3 ? 'lz-pro3d-guide-focus' : ''}`}>
         <div className="lz-pro3d-rtabs" role="tablist" aria-label="Stüdyo Ayar Sekmeleri">
           {INSPECTOR_TABS.map((t) => (
             <button
@@ -1230,7 +1699,23 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
             </div>
 
             <div className="lz-pro3d-sec">
-              <label>Oda Ölçüleri ({areaM2} m²) — Kaydır veya Elle Gir</label>
+              <label>Oda Ölçüleri ({areaM2} m²) — Hazır Boyut veya Kaydır</label>
+              <div className="lz-pro3d-size-presets">
+                {ROOM_SIZE_PRESETS.map((sp) => {
+                  const active = Math.abs(roomCfg.width - sp.width) < 0.05 && Math.abs(roomCfg.depth - sp.depth) < 0.05;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      className={active ? 'on' : ''}
+                      onClick={() => applyRoomSizePreset(sp)}
+                    >
+                      <strong>{sp.label}</strong>
+                      <small>{sp.sub}</small>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="lz-pro3d-dim">
                 <div className="lz-pro3d-dim-head">
                   <span>Genişlik</span>
@@ -1810,6 +2295,61 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
           </div>
         )}
       </aside>
+
+      {guideStep >= 0 && STUDIO_GUIDE_STEPS[guideStep] && (
+        <>
+          <div className="lz-pro3d-guide-backdrop" aria-hidden="true" />
+          <div
+            className={`lz-pro3d-guide-card ${guideStep === 0 ? 'is-top' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="3B Stüdyo Hızlı Rehber"
+          >
+            <div className="lz-pro3d-guide-head">
+              <div className="lz-pro3d-guide-meta">
+                <span className="lz-pro3d-guide-count">{guideStep + 1} / {STUDIO_GUIDE_STEPS.length}</span>
+                <span className="lz-pro3d-guide-badge">{STUDIO_GUIDE_STEPS[guideStep].badge}</span>
+              </div>
+            </div>
+            <h3 className="lz-pro3d-guide-title">{STUDIO_GUIDE_STEPS[guideStep].title}</h3>
+            <p className="lz-pro3d-guide-desc">{STUDIO_GUIDE_STEPS[guideStep].desc}</p>
+            <div className="lz-pro3d-guide-dots" role="tablist" aria-label="Rehber adımları">
+              {STUDIO_GUIDE_STEPS.map((st, idx) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={guideStep === idx}
+                  aria-label={`Adım ${idx + 1}: ${st.badge}`}
+                  className={guideStep === idx ? 'on' : ''}
+                  onClick={() => setGuideStep(idx)}
+                />
+              ))}
+            </div>
+            <div className="lz-pro3d-guide-actions">
+              <button type="button" className="lz-pro3d-guide-skip" onClick={closeGuide}>
+                Atla
+              </button>
+              <div className="lz-pro3d-guide-nav">
+                {guideStep > 0 && (
+                  <button type="button" className="lz-pro3d-guide-sec" onClick={() => setGuideStep((s) => Math.max(0, s - 1))}>
+                    Geri
+                  </button>
+                )}
+                {guideStep < STUDIO_GUIDE_STEPS.length - 1 ? (
+                  <button type="button" className="lz-pro3d-guide-pri" onClick={() => setGuideStep((s) => Math.min(STUDIO_GUIDE_STEPS.length - 1, s + 1))}>
+                    İleri
+                  </button>
+                ) : (
+                  <button type="button" className="lz-pro3d-guide-pri" onClick={closeGuide}>
+                    Anladım, Başla
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       <RalPaletteModal
         open={Boolean(ralModalTarget)}

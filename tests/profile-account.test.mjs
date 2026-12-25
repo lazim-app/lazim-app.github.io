@@ -78,17 +78,22 @@ test('Vitrin redesign removes utilbar, centers nav, adds visual megamenu, floati
   assert.ok(navSrc.indexOf('const isPro') < navSrc.indexOf('const desktopNavItems'));
   assert.ok(navSrc.indexOf('const isAdmin') < navSrc.indexOf('const fullDesktopNav'));
 
-  // Floating Mesajlar + Lazım AI actions
+  // Floating Mesajlar + Lazım AI icon-only buttons + Gmail-style popup + auth guard
   assert.match(appSrc, /<FloatingQuickActions\s*\/>/);
-  assert.match(fabSrc, /to="\/mesajlar"/);
-  assert.match(fabSrc, /to="\/lazim-ai"/);
-  assert.match(fabSrc, /Lazım AI/);
+  assert.match(fabSrc, /aria-label="Mesajlar"/);
+  assert.match(fabSrc, /aria-label="Lazım AI"/);
+  assert.match(fabSrc, /lz-msg-popup/);
+  assert.match(fabSrc, /giriş yapmanız gerekiyor/i);
+  assert.doesNotMatch(fabSrc, /<span>Mesajlar<\/span>/);
+  assert.doesNotMatch(fabSrc, /<span>Lazım AI<\/span>/);
 
   // CSS rules present
   assert.match(css, /\.lz-v-megamenu/);
   assert.match(css, /\.lz-v-ideas-grid/);
   assert.match(css, /\.lz-v-pro-card/);
   assert.match(css, /\.lz-fab-stack/);
+  assert.match(css, /\.lz-msg-popup/);
+  assert.match(css, /max-width:\s*1360px !important;/);
 
   // Category carousel (3-card wide, prominent arrows) + emoji notification + mobile all-cats sheet
   const notifSrc = fs.readFileSync(path.join(ROOT, 'src/components/NotificationBell.jsx'), 'utf8');
@@ -102,6 +107,6 @@ test('Vitrin redesign removes utilbar, centers nav, adds visual megamenu, floati
   assert.match(notifSrc, /lz-notif-count/);
   assert.match(notifSrc, /🔔/);
   assert.ok(navSrc.indexOf('className="lz-v-user"') < navSrc.indexOf('className="lz-v-notif-wrap"'));
-  assert.match(css, /\.lz-v-mainbar-in\s*\{[^}]*grid-template-columns:\s*204px minmax\(0, 1fr\) auto !important;/);
   assert.match(css, /\.lz-top-utils\s*\{[^}]*justify-self:\s*end !important;/);
+  assert.match(css, /html:not\(:has\(\.is-studio\)\)\s*\{\s*zoom:\s*0\.9;/);
 });

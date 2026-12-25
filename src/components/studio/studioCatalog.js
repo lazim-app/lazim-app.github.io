@@ -1364,9 +1364,9 @@ export const CEILING_TYPES = [
 
 export const ROOM_PRESETS = {
   Salon: {
-    width: 5.6,
-    depth: 4.5,
-    height: 2.85,
+    width: 6.8,
+    depth: 5.4,
+    height: 2.95,
     wallHex: '#EFECE3',
     wallLabel: 'RAL 9001 · Krem Beyaz',
     wallFinish: 'boiserie',
@@ -1374,14 +1374,14 @@ export const ROOM_PRESETS = {
     ceilingType: 'cove_led',
     items: [
       { type: 'rug', x: 0, z: 0.25, rot: 0, color: '#E5DDD0' },
-      { type: 'sofa', x: 0, z: -1.15, rot: 0, color: '#D6CFC4' },
-      { type: 'armchair', x: 1.75, z: 0.15, rot: -0.75, color: '#B87654' },
+      { type: 'sofa', x: 0, z: -1.35, rot: 0, color: '#D6CFC4' },
+      { type: 'armchair', x: 2.1, z: 0.25, rot: -0.75, color: '#B87654' },
       { type: 'coffeeTable', x: 0, z: 0.2, rot: 0, color: '#EFECE6' },
-      { type: 'tvUnit', x: 0, z: 1.92, rot: Math.PI, color: '#8B6543' },
-      { type: 'floorLamp', x: -1.7, z: -1.35, rot: 0, color: '#C59A6B' },
-      { type: 'plant', x: 2.15, z: -1.55, rot: 0, color: '#4A6E4E' },
+      { type: 'tvUnit', x: 0, z: 2.25, rot: Math.PI, color: '#8B6543' },
+      { type: 'floorLamp', x: -2.1, z: -1.55, rot: 0, color: '#C59A6B' },
+      { type: 'plant', x: 2.65, z: -1.95, rot: 0, color: '#4A6E4E' },
       { type: 'chandelier', x: 0, z: 0.1, rot: 0, color: '#D4AE7E' },
-      { type: 'wallArt', x: 0, z: -2.21, rot: 0, color: '#C59A6B' },
+      { type: 'wallArt', x: 0, z: -2.66, rot: 0, color: '#C59A6B' },
     ],
   },
   'Yatak Odası': {
