@@ -81,6 +81,13 @@ export default function Navbar() {
   const uid = user?.id;
   const [badges, setBadges] = useState(() => readBadges(uid));
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  useEffect(() => {
+    document.body.style.overflow = sheetOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [sheetOpen]);
   const [headerQuery, setHeaderQuery] = useState('');
 
   const handleHeaderSearch = (e) => {

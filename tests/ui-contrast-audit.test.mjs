@@ -172,3 +172,30 @@ test('Live-audit fixes: no duplicate Bildirim label, blob: in CSP, stacking, sea
   assert.ok(contrastRatio('#FFFFFF', '#7C3AED') >= 4.5, '.lz-ai-bubble.is-user / .lz-hv2-btn-primary vs #7C3AED');
   assert.ok(contrastRatio('#FFFFFF', '#047857') >= 4.5, '.btn-ok vs #047857');
 });
+
+test('Security, Studio default collapsed categories, compact select, and mobile drawer scroll/layering fixes', () => {
+  // 1. Trivy GitHub Action upgraded past compromised 0.28.0 tag
+  const wf = read('.github/workflows/security.yml');
+  assert.match(wf, /aquasecurity\/trivy-action@v0\.36\.0/);
+  assert.doesNotMatch(wf, /aquasecurity\/trivy-action@0\.28\.0/);
+
+  // 2. ProStudio3D starts with all product categories collapsed
+  const studio = read('src/components/studio/ProStudio3D.jsx');
+  assert.match(studio, /const\s+\[openCats,\s*setOpenCats\]\s*=\s*useState\(\{\s*\}\);/);
+  assert.doesNotMatch(studio, /seating:\s*true/);
+
+  // 3. Navbar locks body scroll while mobile drawer is open
+  const navbar = read('src/components/Navbar.jsx');
+  assert.match(navbar, /document\.body\.style\.overflow\s*=\s*sheetOpen\s*\?\s*'hidden'\s*:\s*''/);
+
+  // 4. Compact select + mobile drawer z-index/scroll + bottom bar clearance
+  const css = read('src/styles/app.css');
+  const layer = css.slice(css.indexOf('Kompakt Select, Mobil Çekmece Yığınlama'));
+  assert.ok(layer.length > 0, 'Compact select & drawer CSS block must exist');
+  assert.match(layer, /appearance:\s*none\s*!important;/);
+  assert.match(layer, /height:\s*40px\s*!important;/);
+  assert.match(layer, /\.lz-lux-drawer-bg\s*\{\s*z-index:\s*140\s*!important;/);
+  assert.match(layer, /\.lz-lux-drawer\s+\.lz-lux-nav-inner\s*\{[^}]*overflow-y:\s*auto\s*!important;/);
+  assert.match(layer, /\.main-area\s*\{\s*padding-bottom:\s*calc\(108px/);
+  assert.match(layer, /\.lz-v-footer\s*\{\s*padding-bottom:\s*calc\(116px/);
+});
