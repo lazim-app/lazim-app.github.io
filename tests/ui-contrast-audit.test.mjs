@@ -138,3 +138,37 @@ test('app.css ends with definitive WCAG AA contrast & state protection layer', (
   assert.ok(contrastRatio('#5F5A70', '#F0EEF6') >= 5.5, 'disabled input');
   assert.ok(contrastRatio('#6B657D', '#F6F6F8') >= 4.5, 'placeholder text');
 });
+
+test('Live-audit fixes: no duplicate Bildirim label, blob: in CSP, stacking, search padding, AA gradients, and mobile wrapping', () => {
+  // 1. Navbar duplicate Bildirim removed
+  const navbar = read('src/components/Navbar.jsx');
+  const notifWrapMatch = navbar.match(/className="lz-v-notif-wrap"[\s\S]*?<\/div>/);
+  assert.ok(notifWrapMatch, 'lz-v-notif-wrap must exist in Navbar.jsx');
+  assert.doesNotMatch(notifWrapMatch[0], /<span>\s*Bildirim\s*<\/span>/, 'Duplicate Bildirim span must be removed');
+
+  // 2. index.html CSP allows blob: in connect-src for 3D Studio GLTFLoader
+  const html = read('index.html');
+  assert.match(html, /connect-src[^;]*\bblob:/, 'CSP connect-src must include blob:');
+
+  // 3. CSS fixes in final layer
+  const css = read('src/styles/app.css');
+  const layer = css.slice(css.indexOf('Canlı Doğrulama Düzeltmeleri'));
+  assert.ok(layer.length > 0, 'Live-audit fixes CSS block must exist');
+  assert.match(layer, /\.mobile-top\s*\{\s*z-index:\s*95\s*!important;/);
+  assert.match(layer, /\.lz-smart-search\s*\{\s*z-index:\s*20\s*!important;/);
+  assert.match(layer, /\.lz-notif-pop\s*\{\s*z-index:\s*120\s*!important;/);
+  assert.match(layer, /\.card\s*>\s*div\s*>\s*input\[placeholder\*="ara" i\]\s*\{[^}]*padding-left:\s*36px\s*!important;/);
+  assert.match(layer, /\.msg-bubble small\s*\{[^}]*opacity:\s*1\s*!important;/);
+  assert.match(layer, /\.msg-bubble\.me small\s*\{[^}]*color:\s*#F5F3FF\s*!important;/);
+  assert.match(layer, /\.msg-bubble:not\(\.me\) small\s*\{[^}]*color:\s*#4A3B63\s*!important;/);
+  assert.match(layer, /\.lz-ai-bubble\.is-user,\s*\.lz-hv2-btn-primary\s*\{[^}]*#7C3AED/);
+  assert.match(layer, /\.btn-ok\s*\{[^}]*#047857/);
+  assert.match(layer, /\.seg-tabs\s*\{[^}]*flex-wrap:\s*wrap\s*!important;/);
+  assert.match(layer, /\.msg-quick-bar\s*\{[^}]*flex-wrap:\s*wrap\s*!important;/);
+
+  // WCAG AA >= 4.5:1 checks on updated pairings
+  assert.ok(contrastRatio('#F5F3FF', '#7C3AED') >= 4.5, '.msg-bubble.me small vs #7C3AED');
+  assert.ok(contrastRatio('#4A3B63', '#F5F0FF') >= 4.5, '.msg-bubble:not(.me) small vs #F5F0FF');
+  assert.ok(contrastRatio('#FFFFFF', '#7C3AED') >= 4.5, '.lz-ai-bubble.is-user / .lz-hv2-btn-primary vs #7C3AED');
+  assert.ok(contrastRatio('#FFFFFF', '#047857') >= 4.5, '.btn-ok vs #047857');
+});

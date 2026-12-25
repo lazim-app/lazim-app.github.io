@@ -329,7 +329,6 @@ export default function Navbar() {
             <div className="lz-top-utils">
               <div className="lz-v-notif-wrap">
                 <NotificationBell role={isPro ? 'provider' : 'customer'} />
-                <span>Bildirim</span>
               </div>
               <span className="lz-v-vsep" aria-hidden="true" />
               <Link to={isRealUser ? '/profil' : '/giris'} className="lz-v-user">

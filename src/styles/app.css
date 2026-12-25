@@ -10494,3 +10494,57 @@ button:disabled.btn,
     border-radius: 20px !important;
   }
 }
+
+/* 13. Canlı Doğrulama Düzeltmeleri (Yığınlama, Arama İkonu, WCAG AA & Mobil Sarma) */
+.mobile-top { z-index: 95 !important; }
+.lz-smart-search { z-index: 20 !important; }
+.lz-notif-pop { z-index: 120 !important; }
+
+.card > div > input[placeholder*="ara" i] {
+  padding-left: 36px !important;
+}
+
+.msg-bubble small {
+  opacity: 1 !important;
+}
+.msg-bubble.me small {
+  color: #F5F3FF !important;
+}
+.msg-bubble:not(.me) small {
+  color: #4A3B63 !important;
+}
+
+.lz-ai-bubble.is-user,
+.lz-hv2-btn-primary {
+  background: linear-gradient(135deg, #7C3AED 0%, #652CE0 55%, #5B21B6 100%) !important;
+  color: #FFFFFF !important;
+}
+.btn-ok {
+  background: linear-gradient(135deg, #047857 0%, #065F46 100%) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+}
+
+.select-ctrl {
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .seg-tabs {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+  }
+  .seg-tabs button {
+    flex: 1 1 auto !important;
+    justify-content: center !important;
+    padding: 7px 10px !important;
+    font-size: 12px !important;
+  }
+  .msg-quick-bar {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+  }
+}
