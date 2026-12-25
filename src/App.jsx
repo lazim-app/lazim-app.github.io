@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, User } from 'lucide-react';
+import { Search, User, MessageSquare, Sparkles } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { startCloudSync } from './lib/cloudSync';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -24,50 +24,66 @@ const IdeasPage = lazy(() => import('./pages/IdeasPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 // Temiz üst çubuk: küresel arama + bildirim + profil (örnek tasarımdaki gibi sade)
-function PcTopQuickBar({ isPro, user, pathname }) {
+function PcTopQuickBar({ isPro, user }) {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const isRealUser = Boolean(user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
-  const isHome = pathname === '/';
 
   const handleSearch = (e) => {
     e.preventDefault();
     const s = q.trim().toLocaleLowerCase('tr-TR');
     if (!s) { navigate('/lazim-ai'); return; }
     if (/3b|cad|tasar|oda|plan|röleve|studio/.test(s)) navigate('/studyo');
-    else if (/fikir|ilham|dekorasyon/.test(s)) navigate('/tasarim-fikirleri');
-    else if (/boya|parke|fayans|seramik|nalbur|malzeme|ürün|sipariş|koltuk|mobilya|kanepe/.test(s)) navigate(`/market?q=${encodeURIComponent(q.trim())}`);
-    else if (/çilingir|nakliyat|temizlik|kombi|klima|acil|tesisat|elektrik/.test(s)) navigate('/hizmetler');
+    else if (/fikir|ilham|dekorasyon|aydınlatma|mobilya|bahçe|perde/.test(s)) navigate('/tasarim-fikirleri');
+    else if (/çilingir|nakliyat|temizlik|kombi|klima|acil|tesisat|elektrik|boya|parke|fayans|seramik|tadilat/.test(s)) navigate('/hizmetler');
     else if (/mimar|usta/.test(s)) navigate(`/ustalar?q=${encodeURIComponent(q.trim())}`);
-    else navigate(`/market?q=${encodeURIComponent(q.trim())}`);
+    else navigate(`/ustalar?q=${encodeURIComponent(q.trim())}`);
     setQ('');
   };
 
   return (
     <div className="pc-topbar">
-      {!isHome ? (
-        <form className="pc-topbar-search" onSubmit={handleSearch}>
-          <Search size={16} color="#8A8378" />
-          <input
-            type="text"
-            placeholder="Ne aramıştınız? (ör. kanepe, boyacı, iç mimar, parke...)"
-            value={q}
-            onChange={e => setQ(e.target.value)}
-          />
-        </form>
-      ) : (
-        <div style={{ fontSize: 12, fontFamily: 'var(--mono)', letterSpacing: '.14em', color: '#6D28D9', fontWeight: 700, textTransform: 'uppercase' }}>
-          Lazım · DİJİTAL VİTRİN &amp; TASARIM PLATFORMU
-        </div>
-      )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <form className="pc-topbar-search" onSubmit={handleSearch}>
+        <Search size={16} color="#5B4B75" />
+        <input
+          type="text"
+          placeholder="Hizmet, usta, mimar veya tasarım ara... (ör. mutfak tadilatı, iç mimar, boya ustası)"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+        />
+      </form>
+      <div className="pc-topbar-actions">
+        <button
+          type="button"
+          className="pc-quick-btn"
+          onClick={() => navigate('/mesajlar')}
+          aria-label="Mesajlar"
+        >
+          <MessageSquare size={15} />
+          <span>Mesajlar</span>
+        </button>
+        <button
+          type="button"
+          className="pc-quick-btn is-ai"
+          onClick={() => navigate('/lazim-ai')}
+          aria-label="LAZIM AI Asistan"
+        >
+          <Sparkles size={15} />
+          <span>LAZIM AI</span>
+        </button>
         <NotificationBell role={isPro ? 'provider' : 'customer'} />
         <button
           type="button"
           className="pc-user-pill"
           onClick={() => navigate(isRealUser ? '/profil' : '/giris')}
         >
-          <span className="pc-user-av"><User size={14} /></span>
+          <span className="pc-user-av">
+            {user?.avatar_url ? (
+              <img src={user.avatar_url} alt={user?.full_name || 'Profil'} style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }} />
+            ) : (
+              <User size={14} />
+            )}
+          </span>
           <span>{isRealUser ? (user?.full_name || 'Hesabım') : 'Giriş Yap'}</span>
         </button>
       </div>
