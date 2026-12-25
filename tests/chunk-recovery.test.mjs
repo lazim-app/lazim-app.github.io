@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   CHUNK_RELOAD_KEY,
   DEFAULT_COOLDOWN_MS,
+  buildCacheBustedUrl,
   isChunkLoadError,
   attemptChunkReload,
   withChunkRetry,
@@ -91,4 +92,40 @@ test('main.jsx, App.jsx, and ErrorBoundary.jsx wire up permanent chunk recovery'
   assert.match(eb, /attemptChunkReload/);
   assert.match(eb, /color:\s*'#191922'/);
   assert.match(eb, /color:\s*'#4A435C'/);
+  assert.match(eb, /buildCacheBustedUrl/);
+});
+
+test('buildCacheBustedUrl and attemptChunkReload bypass HTTP cache cleanly via location.replace', () => {
+  assert.equal(
+    buildCacheBustedUrl('https://lazim-app.github.io/giris?foo=1#top', 12345),
+    'https://lazim-app.github.io/giris?foo=1&_v=12345#top'
+  );
+  assert.equal(
+    buildCacheBustedUrl('https://lazim-app.github.io/giris?_v=999', 555),
+    'https://lazim-app.github.io/giris?_v=555'
+  );
+
+  const storage = createMockStorage();
+  let replacedWith = null;
+  let reloads = 0;
+  const location = {
+    href: 'https://lazim-app.github.io/giris',
+    replace: (u) => { replacedWith = u; },
+    reload: () => { reloads += 1; },
+  };
+  assert.equal(attemptChunkReload({ storage, location, now: 777 }), true);
+  assert.equal(replacedWith, 'https://lazim-app.github.io/giris?_v=777');
+  assert.equal(reloads, 0);
+});
+
+test('cloudSync disables /api/sync polling on static GitHub Pages and stops on 404/405', () => {
+  const cs = read('src/lib/cloudSync.js');
+  assert.match(cs, /isStaticGithubPagesHost/);
+  assert.match(cs, /\\\.github\\\.io\$/i);
+  assert.match(cs, /res\.status === 404 \|\| res\.status === 405/);
+  assert.match(cs, /syncApiUnavailable = true/);
+
+  const html = read('index.html');
+  assert.match(html, /mobile-web-app-capable/);
+  assert.match(html, /cleanUrl\.searchParams\.delete\('_v'\)/);
 });

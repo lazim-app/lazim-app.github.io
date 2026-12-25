@@ -23,9 +23,21 @@ export function isChunkLoadError(error) {
   return CHUNK_ERROR_PATTERNS.some((re) => re.test(text));
 }
 
+export function buildCacheBustedUrl(href, stamp = Date.now()) {
+  try {
+    const url = new URL(href);
+    url.searchParams.set('_v', String(stamp));
+    return url.toString();
+  } catch {
+    return href;
+  }
+}
+
 /**
  * Reloads the page at most once per cooldown window to recover from stale chunks
  * without risking an infinite reload loop when offline or truly broken.
+ * Uses a cache-busting query param via location.replace() so CDN/HTTP caches
+ * (such as GitHub Pages' 10-minute index.html cache) return the fresh manifest.
  */
 export function attemptChunkReload({
   storage,
@@ -35,7 +47,10 @@ export function attemptChunkReload({
 } = {}) {
   const targetStorage = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
   const targetLocation = location ?? (typeof window !== 'undefined' ? window.location : null);
-  if (!targetLocation || typeof targetLocation.reload !== 'function') return false;
+  if (!targetLocation) return false;
+  const canReplace = Boolean(targetLocation.href && typeof targetLocation.replace === 'function');
+  const canReload = typeof targetLocation.reload === 'function';
+  if (!canReplace && !canReload) return false;
 
   try {
     const last = Number(targetStorage?.getItem?.(CHUNK_RELOAD_KEY) || 0);
@@ -45,7 +60,11 @@ export function attemptChunkReload({
     // Storage may be unavailable in restricted browsing modes; still avoid blocking reload.
   }
 
-  targetLocation.reload();
+  if (canReplace) {
+    targetLocation.replace(buildCacheBustedUrl(targetLocation.href, now));
+  } else {
+    targetLocation.reload();
+  }
   return true;
 }
 

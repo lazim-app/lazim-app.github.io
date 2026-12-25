@@ -10,6 +10,12 @@ let pendingPush = false;
 let pendingPull = false;
 let lastSyncRev = 0;
 let syncState = 'connecting';
+let syncApiUnavailable = false;
+
+const isStaticGithubPagesHost = () => {
+  if (typeof window === 'undefined') return false;
+  return /\.github\.io$/i.test(String(window.location?.hostname || ''));
+};
 
 const setStatus = (next) => {
   if (syncState === next) return;
@@ -91,6 +97,10 @@ async function getAuthHeaders() {
 }
 
 async function fetchWorkspaceRow() {
+  if (syncApiUnavailable || isStaticGithubPagesHost()) {
+    syncApiUnavailable = true;
+    return null;
+  }
   try {
     const authHeaders = await getAuthHeaders();
     if (!authHeaders) return null;
@@ -98,6 +108,10 @@ async function fetchWorkspaceRow() {
       method: 'GET',
       headers: { Accept: 'application/json', ...authHeaders },
     });
+    if (res.status === 404 || res.status === 405) {
+      syncApiUnavailable = true;
+      return null;
+    }
     if (!res.ok) return null;
     const json = await res.json();
     return json?.row || null;
@@ -107,6 +121,10 @@ async function fetchWorkspaceRow() {
 }
 
 async function saveWorkspaceRow(payload) {
+  if (syncApiUnavailable || isStaticGithubPagesHost()) {
+    syncApiUnavailable = true;
+    return { ok: false };
+  }
   try {
     const authHeaders = await getAuthHeaders();
     if (!authHeaders) return { ok: false };
@@ -122,6 +140,10 @@ async function saveWorkspaceRow(payload) {
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify(nextPayload),
     });
+    if (res.status === 404 || res.status === 405) {
+      syncApiUnavailable = true;
+      return { ok: false };
+    }
     if (!res.ok) return { ok: false };
     return res.json();
   } catch {
@@ -257,6 +279,12 @@ let started = false;
 export function startCloudSync() {
   if (started || typeof window === 'undefined') return;
   started = true;
+
+  if (isStaticGithubPagesHost()) {
+    syncApiUnavailable = true;
+    setStatus('offline');
+    return;
+  }
 
   pullCloudSync();
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { isChunkLoadError, attemptChunkReload } from '../lib/chunkRecovery';
+import { isChunkLoadError, attemptChunkReload, buildCacheBustedUrl } from '../lib/chunkRecovery';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -29,7 +29,14 @@ export default class ErrorBoundary extends React.Component {
           <p style={{ color: '#4A435C', fontSize: 14, marginBottom: 18 }}>{this.state.message}</p>
           <button
             className="btn btn-brand"
-            onClick={() => { this.setState({ hasError: false, message: '' }); window.location.reload(); }}
+            onClick={() => {
+              this.setState({ hasError: false, message: '' });
+              if (window.location?.href && typeof window.location.replace === 'function') {
+                window.location.replace(buildCacheBustedUrl(window.location.href, Date.now()));
+              } else {
+                window.location.reload();
+              }
+            }}
           >
             Sayfayı Güvenle Yenile
           </button>

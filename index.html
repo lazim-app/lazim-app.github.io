@@ -19,9 +19,15 @@
             window.history.replaceState(null, '', redirect);
           }
         }
+        if (window.location.search.indexOf('_v=') !== -1) {
+          var cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('_v');
+          window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        }
       } catch (e) {}
     })();
   </script>
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Lazım" />
