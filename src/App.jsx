@@ -6,20 +6,21 @@ import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import WelcomeSplash from './components/WelcomeSplash';
 import { parseOAuthCallbackParams } from './services/oauthService';
+import { withChunkRetry, isChunkLoadError, attemptChunkReload } from './lib/chunkRecovery';
 
-const HomePage = lazy(() => import('./pages/HomePage'));
-const ServicesPage = lazy(() => import('./pages/ServicesPage'));
-const StudioPage = lazy(() => import('./pages/StudioPage'));
-const UstalarPage = lazy(() => import('./pages/UstalarPage'));
-const ListingsPage = lazy(() => import('./pages/ListingsPage'));
-const MessagesPage = lazy(() => import('./pages/MessagesPage'));
-const MarketPage = lazy(() => import('./pages/MarketPage'));
-const AccountPage = lazy(() => import('./pages/AccountPage'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage'));
-const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
-const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage'));
-const IdeasPage = lazy(() => import('./pages/IdeasPage'));
-const AdminPage = lazy(() => import('./pages/AdminPage'));
+const HomePage = lazy(withChunkRetry(() => import('./pages/HomePage')));
+const ServicesPage = lazy(withChunkRetry(() => import('./pages/ServicesPage')));
+const StudioPage = lazy(withChunkRetry(() => import('./pages/StudioPage')));
+const UstalarPage = lazy(withChunkRetry(() => import('./pages/UstalarPage')));
+const ListingsPage = lazy(withChunkRetry(() => import('./pages/ListingsPage')));
+const MessagesPage = lazy(withChunkRetry(() => import('./pages/MessagesPage')));
+const MarketPage = lazy(withChunkRetry(() => import('./pages/MarketPage')));
+const AccountPage = lazy(withChunkRetry(() => import('./pages/AccountPage')));
+const ProfilePage = lazy(withChunkRetry(() => import('./pages/ProfilePage')));
+const FavoritesPage = lazy(withChunkRetry(() => import('./pages/FavoritesPage')));
+const AiAssistantPage = lazy(withChunkRetry(() => import('./pages/AiAssistantPage')));
+const IdeasPage = lazy(withChunkRetry(() => import('./pages/IdeasPage')));
+const AdminPage = lazy(withChunkRetry(() => import('./pages/AdminPage')));
 
 // Her rolün kendi sekmeleri: diğer rolün sayfasına gelinirse o rolün karşılığına yönlendir
 function RoleRoute({ role, fallback = '/', children }) {
@@ -75,7 +76,9 @@ function AppShell() {
   useEffect(() => {
     if (!splashOpen || oauthCallback.hasCallback) return undefined;
     document.body.classList.add('lz-splash-active');
-    import('./pages/AccountPage');
+    import('./pages/AccountPage').catch((err) => {
+      if (isChunkLoadError(err)) attemptChunkReload();
+    });
     if (!isLoggedInRef.current && pathname === '/') {
       navigate('/giris', { replace: true });
     }
