@@ -4,7 +4,7 @@ import {
   Home, LayoutGrid, Compass, Wrench, FileText, MessageSquare, ShieldCheck, LayoutDashboard,
   ShoppingCart, Package, Briefcase, Hammer, Store, DraftingCompass, Menu, X, User, Lock,
   LogIn, LogOut, Heart, Sparkles, Palette, ChevronRight, ChevronLeft, Settings, Headphones,
-  Crown, ArrowRight, Search,
+  Crown, ArrowRight, Search, ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSyncStatus } from '../lib/cloudSync';
@@ -109,7 +109,6 @@ export default function Navbar() {
         { to: '/aktif-isler', label: 'Aktif İşler' },
         { to: '/studyo', label: 'CAD Masası' },
         { to: '/ustalar', label: 'Vitrin' },
-        { to: '/mesajlar', label: 'Mesajlar' },
       ]
     : [
         { to: '/', label: 'Ana Sayfa', end: true },
@@ -117,9 +116,6 @@ export default function Navbar() {
         { to: '/tasarim-fikirleri', label: 'Tasarım Galerisi' },
         { to: '/hizmetler', label: 'Hizmet Çağır' },
         { to: '/ustalar', label: 'Ustalar & Mimarlar' },
-        { to: '/ilanlar', label: 'Taleplerim' },
-        { to: '/mesajlar', label: 'Mesajlar' },
-        { to: '/lazim-ai', label: 'Lazım AI' },
       ];
   const fullDesktopNav = isAdmin
     ? [...desktopNavItems, { to: '/admin', label: 'Admin' }]
@@ -278,74 +274,109 @@ export default function Navbar() {
 
   return (
     <>
-      {/* MASAÜSTÜ TAM GENİŞLİK 2 SATIRLI KURUMSAL ÜST BAR */}
+      {/* MASAÜSTÜ TAM GENİŞLİK 3 KATMANLI LAZIM-VİTRİN KURUMSAL ÜST BAR */}
       <header className={`lz-top-header ${isPro ? 'is-pro' : ''}`}>
-        <div className="lz-top-row1">
-          <Link to="/" className="lz-top-brand">
-            <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" className="lz-top-logo" />
-            <span className="lz-top-wordmark">
-              Lazım {isPro && <span className="lz-lux-pro-tag">PRO</span>}
-            </span>
-            <span className="lz-top-divider" aria-hidden="true" />
-            <span className="lz-top-tagline">Tasarla • Hizmet Bul • Yaşam Alanını Yenile</span>
-          </Link>
-
-          <form className="lz-top-search" onSubmit={handleHeaderSearch}>
-            <Search size={17} className="lz-top-search-ic" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder="Mutfak tadilatı, iç mimar, boya ustası, 3B tasarım..."
-              value={headerQuery}
-              onChange={(e) => setHeaderQuery(e.target.value)}
-              aria-label="Hizmet, usta veya tasarım ara"
-            />
-            <button type="submit" className="lz-top-search-btn" aria-label="Ara">
-              <Search size={16} />
-            </button>
-          </form>
-
-          <div className="lz-top-utils">
-            <NotificationBell role={isPro ? 'provider' : 'customer'} />
-            <Link to={isRealUser ? '/profil' : '/giris'} className="lz-top-user">
-              <span className="lz-top-user-av">
-                {user?.avatar_url ? (
-                  <img src={user.avatar_url} alt={user?.full_name || 'Profil'} />
-                ) : (
-                  <User size={16} />
-                )}
-              </span>
-              <span className="lz-top-user-meta">
-                <strong>{isRealUser ? (user?.full_name || 'Hesabım') : 'Giriş Yap'}</strong>
-                <small>{isRealUser ? (membership?.label || 'Standart Üye') : 'Hesap Oluştur'}</small>
-              </span>
-            </Link>
-            {isRealUser && (
-              <button
-                type="button"
-                className="lz-top-logout"
-                onClick={handleAuthAction}
-                aria-label="Çıkış Yap"
-                title="Çıkış Yap"
-              >
-                <LogOut size={16} />
-              </button>
-            )}
+        {/* 1. Üst Yardımcı Şerit */}
+        <div className="lz-v-utilbar">
+          <div className="lz-v-utilbar-in">
+            <span className="lz-v-tagline">Tasarla • Hizmet Bul • Yaşam Alanını Yenile</span>
+            <div className="lz-v-util-links">
+              <Link to={isPro ? '/is-havuzu' : '/ilanlar'}>
+                {isPro ? 'İş Havuzu' : 'Taleplerim'}
+              </Link>
+              <Link to="/mesajlar">
+                <MessageSquare size={13} />
+                <span>Mesajlar</span>
+              </Link>
+              {isRealUser ? (
+                <button type="button" onClick={handleAuthAction}>
+                  <LogOut size={13} />
+                  <span>Çıkış</span>
+                </button>
+              ) : (
+                <Link to="/giris">
+                  <LogIn size={13} />
+                  <span>Giriş Yap</span>
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="lz-top-row2">
-          <nav className="lz-top-nav" aria-label="Ana menü">
-            {fullDesktopNav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `lz-top-link ${isActive ? 'active' : ''}`}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+        {/* 2. Ana Logo + Arama + Bildirim + Kullanıcı Satırı */}
+        <div className="lz-v-mainbar">
+          <div className="lz-v-mainbar-in">
+            <Link to="/" className="lz-top-brand">
+              <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" className="lz-top-logo" />
+              <span className="lz-top-wordmark">
+                Lazım {isPro && <span className="lz-lux-pro-tag">PRO</span>}
+              </span>
+            </Link>
+
+            <form className="lz-v-search" onSubmit={handleHeaderSearch}>
+              <input
+                type="text"
+                placeholder="Mutfak tadilatı, iç mimar, boya ustası, 3B tasarım…"
+                value={headerQuery}
+                onChange={(e) => setHeaderQuery(e.target.value)}
+                aria-label="Hizmet, usta veya tasarım ara"
+              />
+              <button type="submit" className="lz-v-search-btn" aria-label="Ara">
+                <Search size={18} />
+              </button>
+            </form>
+
+            <div className="lz-top-utils">
+              <div className="lz-v-notif-wrap">
+                <NotificationBell role={isPro ? 'provider' : 'customer'} />
+                <span>Bildirim</span>
+              </div>
+              <span className="lz-v-vsep" aria-hidden="true" />
+              <Link to={isRealUser ? '/profil' : '/giris'} className="lz-v-user">
+                <span className="lz-v-user-av">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user?.full_name || 'Profil'} />
+                  ) : (
+                    <User size={18} />
+                  )}
+                </span>
+                <span className="lz-v-user-meta">
+                  <strong>{isRealUser ? (user?.full_name || 'Hesabım') : 'Giriş Yap'}</strong>
+                  <small>{isRealUser ? (membership?.label || 'Standart Üye') : 'Hesap Oluştur'}</small>
+                </span>
+                <ChevronDown size={14} className="lz-v-user-chev" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Kategori Butonu + Ana Navigasyon + Lazım AI Satırı */}
+        <div className="lz-v-navbar">
+          <div className="lz-v-navbar-in">
+            <Link to="/hizmetler" className="lz-v-cat-btn">
+              <LayoutGrid size={16} />
+              <span>Tüm Kategoriler</span>
+              <ChevronDown size={14} />
+            </Link>
+
+            <nav className="lz-v-nav-links" aria-label="Ana menü">
+              {fullDesktopNav.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `lz-v-nav-link ${isActive ? 'active' : ''}`}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+
+            <Link to="/lazim-ai" className="lz-v-ai-link">
+              <Sparkles size={16} />
+              <span>Lazım AI</span>
+            </Link>
+          </div>
         </div>
       </header>
 

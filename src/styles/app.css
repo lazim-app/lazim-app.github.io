@@ -9587,3 +9587,673 @@ select.btn option, .select-ctrl option, .field select option {
   .lz-hv2-mini-room,
   .lz-hv2-gallery-stack { display: none; }
 }
+
+/* =========================================================================
+   LAZIM-VİTRİN KURUMSAL TASARIM (3 Katmanlı Üst Bar + Asimetrik Vitrin + Bento + Footer)
+   ========================================================================= */
+html, body, #root {
+  background: #FFFFFF !important;
+}
+.lz-top-header {
+  background: #FFFFFF;
+  backdrop-filter: none;
+  box-shadow: none;
+  border-bottom: 1px solid #ECEBF2;
+}
+.lz-v-utilbar {
+  background: #F7F7FA;
+  border-bottom: 1px solid #EFEEF4;
+}
+.lz-v-utilbar-in {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 7px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lz-v-tagline {
+  font-size: 12px;
+  color: #65646D;
+  font-weight: 500;
+}
+.lz-v-util-links {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.lz-v-util-links a,
+.lz-v-util-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #191922;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+}
+.lz-v-util-links a:hover,
+.lz-v-util-links button:hover {
+  color: #652CE0;
+}
+
+.lz-v-mainbar {
+  background: #FFFFFF;
+}
+.lz-v-mainbar-in {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 32px 12px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.lz-v-mainbar .lz-top-wordmark {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  color: #191922;
+}
+.lz-v-search {
+  flex: 1;
+  max-width: 740px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 4px 4px 4px 18px;
+  border-radius: 10px;
+  background: #F6F6F8;
+  border: 1px solid #E7E6EE;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.lz-v-search:focus-within {
+  background: #FFFFFF;
+  border-color: #652CE0;
+}
+.lz-v-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  color: #191922;
+  font-size: 14.5px;
+}
+.lz-v-search input::placeholder {
+  color: #65646D;
+}
+.lz-v-search-btn {
+  width: 47px;
+  height: 40px;
+  border-radius: 8px;
+  border: none;
+  background: #652CE0;
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.lz-v-search-btn:hover { background: #5320C2; }
+
+.lz-v-notif-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #191922;
+}
+.lz-v-vsep {
+  width: 1px;
+  height: 34px;
+  background: #E6E5EB;
+}
+.lz-v-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+.lz-v-user-av {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  background: #F1EBFF;
+  color: #652CE0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+.lz-v-user-av img { width: 100%; height: 100%; object-fit: cover; }
+.lz-v-user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.lz-v-user-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #191922;
+  white-space: nowrap;
+}
+.lz-v-user-meta small {
+  font-size: 11px;
+  color: #65646D;
+  font-weight: 500;
+}
+.lz-v-user-chev { color: #191922; }
+
+.lz-v-navbar {
+  background: #FFFFFF;
+  border-top: 1px solid #F3F2F7;
+}
+.lz-v-navbar-in {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 10px 32px 12px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.lz-v-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 9px;
+  background: #652CE0;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+}
+.lz-v-cat-btn:hover { background: #5320C2; }
+.lz-v-nav-links {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  overflow-x: auto;
+}
+.lz-v-nav-link {
+  font-size: 15px;
+  font-weight: 700;
+  color: #191922;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lz-v-nav-link:hover,
+.lz-v-nav-link.active {
+  color: #652CE0;
+}
+.lz-v-ai-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #652CE0;
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+}
+.lz-v-ai-link:hover { color: #4A19B3; }
+
+/* Vitrin İçerik Konteyneri */
+.lz-v-home {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* 1. Kategori Şeridi */
+.lz-v-cats {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 10px;
+}
+.lz-v-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 6px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #F0EFF5;
+  text-decoration: none;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.lz-v-cat:hover {
+  border-color: #D2C3F7;
+  background: #FAF8FF;
+  transform: translateY(-2px);
+}
+.lz-v-cat-ic {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #F6F5FA;
+  color: #191922;
+  display: grid;
+  place-items: center;
+}
+.lz-v-cat-lbl {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #191922;
+  text-align: center;
+  line-height: 1.25;
+}
+.lz-v-cat.is-mobile-only,
+.lz-v-lbl-mob {
+  display: none;
+}
+
+/* 2. Asimetrik 2 Sütunlu Vitrin */
+.lz-v-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1.96fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.lz-v-hero {
+  position: relative;
+  min-height: 408px;
+  border-radius: 16px;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+}
+.lz-v-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(21, 15, 10, .78) 0%, rgba(21, 15, 10, .46) 47%, rgba(24, 15, 7, 0) 88%);
+  pointer-events: none;
+}
+.lz-v-hero-body {
+  position: relative;
+  z-index: 2;
+  padding: 40px 44px 72px;
+  max-width: 560px;
+}
+.lz-v-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #FFFFFF;
+  margin-bottom: 18px;
+}
+.lz-v-hero-eyebrow span {
+  width: 28px;
+  height: 2px;
+  background: #FFFFFF;
+  display: inline-block;
+}
+.lz-v-hero-body h1 {
+  margin: 0 0 14px;
+  font-size: clamp(28px, 3.3vw, 48px);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  color: #FFFFFF;
+}
+.lz-v-hero-body p {
+  margin: 0 0 26px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, .92);
+  line-height: 1.45;
+}
+.lz-v-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #191922;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.lz-v-hero-cta:hover { background: #F4F1FC; }
+.lz-v-hero-dots {
+  position: absolute;
+  left: 44px;
+  bottom: 24px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lz-v-hero-dots button {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  border: none;
+  padding: 0;
+  background: #EBDFDA;
+  cursor: pointer;
+}
+.lz-v-hero-dots button.on {
+  width: 24px;
+  background: #FFFFFF;
+}
+.lz-v-hero-arrows {
+  position: absolute;
+  right: 22px;
+  bottom: 18px;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+.lz-v-hero-arrows button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #EBDFDA;
+  background: rgba(49, 37, 30, .78);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.lz-v-hero-arrows button:hover { background: #191922; }
+
+.lz-v-promos {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.lz-v-promo {
+  flex: 1;
+  min-height: 195px;
+  border-radius: 15px;
+  padding: 20px 18px 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-decoration: none;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.lz-v-promo:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -20px rgba(25, 25, 34, .28);
+}
+.lz-v-promo.is-studio { background: #EEEAFB; }
+.lz-v-promo.is-service { background: #F3ECE3; }
+.lz-v-promo-copy {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  justify-content: space-between;
+  min-width: 0;
+}
+.lz-v-promo-copy h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  color: #191922;
+}
+.lz-v-promo-copy p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.42;
+  color: #65646D;
+}
+.lz-v-promo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.lz-v-promo.is-studio .lz-v-promo-link { color: #652CE0; }
+.lz-v-promo.is-service .lz-v-promo-link { color: #694125; }
+.lz-v-promo-img {
+  width: 154px;
+  height: 154px;
+  object-fit: cover;
+  flex: none;
+}
+.lz-v-promo-img.is-square { border-radius: 13px; }
+.lz-v-promo-img.is-circle { border-radius: 50%; }
+
+/* 3. Asimetrik 5'li Bento Galeri */
+.lz-v-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lz-v-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lz-v-sec-head h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -.035em;
+  color: #191922;
+}
+.lz-v-sec-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #652CE0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lz-v-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  height: 424px;
+}
+.lz-v-bento-col {
+  display: grid;
+  grid-template-rows: 1fr 1.22fr;
+  gap: 16px;
+  min-height: 0;
+}
+.lz-v-bento-col.is-alt {
+  grid-template-rows: 1.22fr 1fr;
+}
+.lz-v-bento-card {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  min-height: 0;
+  background: #191922;
+}
+.lz-v-bento-card.is-tall {
+  height: 100%;
+}
+.lz-v-bento-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .3s ease;
+}
+.lz-v-bento-card:hover img {
+  transform: scale(1.03);
+}
+.lz-v-bento-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(17, 13, 9, .82) 0%, rgba(22, 16, 14, 0) 64%);
+  pointer-events: none;
+}
+.lz-v-bento-heart {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  border: none;
+  background: #FFFFFF;
+  color: #652CE0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .14);
+}
+.lz-v-bento-foot {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.lz-v-bento-foot strong {
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.lz-v-bento-foot small {
+  color: rgba(255, 255, 255, .90);
+  font-size: 13px;
+}
+
+/* 6. Koyu Kurumsal Footer */
+.lz-v-footer {
+  margin: 12px -28px -36px;
+  padding: 40px 44px 28px;
+  background: #191922;
+  color: #FFFFFF;
+}
+.lz-v-footer-top {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  flex-wrap: wrap;
+  padding-bottom: 32px;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+.lz-v-footer-logo-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.lz-v-footer-logo-row img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.lz-v-footer-logo-row strong {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  color: #FFFFFF;
+}
+.lz-v-footer-brand p {
+  margin: 0;
+  font-size: 13px;
+  color: #CAC9D3;
+}
+.lz-v-footer-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  gap: 36px;
+}
+.lz-v-footer-cols h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.lz-v-footer-cols a {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #CAC9D3;
+  text-decoration: none;
+}
+.lz-v-footer-cols a:hover { color: #FFFFFF; }
+.lz-v-footer-bottom {
+  max-width: 1360px;
+  margin: 18px auto 0;
+  font-size: 13px;
+  color: #D4D1DC;
+}
+
+@media (max-width: 1180px) {
+  .lz-v-promo-img { width: 120px; height: 120px; }
+  .lz-v-nav-links { gap: 18px; }
+}
+@media (max-width: 960px) {
+  .lz-v-cats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .lz-v-cat { padding: 10px 4px; gap: 6px; }
+  .lz-v-cat-ic { width: 42px; height: 42px; }
+  .lz-v-cat.is-mobile-only { display: flex; }
+  .lz-v-cat.is-mobile-only .lz-v-cat-ic { background: #EEEAFB; color: #652CE0; }
+  .lz-v-cat.is-mobile-only .lz-v-cat-lbl { color: #652CE0; }
+  .lz-v-lbl-pc { display: none; }
+  .lz-v-lbl-mob { display: block; font-size: 10.5px; }
+  .lz-v-showcase { grid-template-columns: minmax(0, 1fr); }
+  .lz-v-hero { min-height: 300px; }
+  .lz-v-hero-body { padding: 28px 24px 66px; }
+  .lz-v-hero-dots { left: 24px; }
+  .lz-v-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+  }
+  .lz-v-bento-card.is-tall {
+    grid-column: span 2;
+    height: 240px;
+  }
+  .lz-v-bento-col,
+  .lz-v-bento-col.is-alt {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .lz-v-bento-card.is-short,
+  .lz-v-bento-card.is-med { height: 170px; }
+  .lz-v-sec-head h2 { font-size: 22px; }
+  .lz-v-footer {
+    margin: 8px -12px -92px;
+    padding: 32px 18px calc(98px + env(safe-area-inset-bottom, 0px));
+  }
+  .lz-v-footer-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+@media (max-width: 520px) {
+  .lz-v-promo-img { width: 96px; height: 96px; }
+  .lz-v-promo { padding: 16px; }
+  .lz-v-promo-copy h2 { font-size: 18px; }
+}

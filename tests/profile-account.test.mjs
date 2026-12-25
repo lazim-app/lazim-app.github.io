@@ -45,7 +45,7 @@ test('app.css enforces high-contrast light form focus states and professional si
   assert.match(css, /\.lz-lux-nav-item\s*\{\s*color:\s*#1E1B2E !important;/);
 });
 
-test('corporate Home V2 layout keeps 2-row Lazım header, 3 feature cards, and non-overlapping actions', () => {
+test('Lazim-Vitrin layout keeps 3-tier header, asymmetric showcase, 5-card bento, and dark footer', () => {
   const homeSrc = fs.readFileSync(path.join(ROOT, 'src/components/home/CustomerHomeView.jsx'), 'utf8');
   const navSrc = fs.readFileSync(path.join(ROOT, 'src/components/Navbar.jsx'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/app.css'), 'utf8');
@@ -53,24 +53,23 @@ test('corporate Home V2 layout keeps 2-row Lazım header, 3 feature cards, and n
   assert.match(homeSrc, /Hayalindeki mekânı/);
   assert.match(homeSrc, /3B Tasarım Stüdyosu/);
   assert.match(homeSrc, /Usta &amp; Hizmet Bul/);
-  assert.match(homeSrc, /Tasarım Galerisi/);
   assert.match(homeSrc, /İlham Veren Tasarımlar/);
   assert.match(homeSrc, /Boya & Dekor/);
-  assert.match(homeSrc, /Lazım ile/);
+  assert.match(homeSrc, /lz-v-showcase/);
+  assert.match(homeSrc, /lz-v-bento/);
   assert.match(homeSrc, /lz-hv2-assist-bar/);
-  assert.match(homeSrc, /to="\/mesajlar"/);
-  assert.match(homeSrc, /to="\/lazim-ai"/);
-  assert.doesNotMatch(homeSrc, /LAZİM/);
+  assert.match(homeSrc, /© 2026 Lazım/);
 
-  assert.match(navSrc, /lz-top-header/);
-  assert.match(navSrc, /lz-top-nav/);
+  assert.match(navSrc, /lz-v-utilbar/);
+  assert.match(navSrc, /lz-v-mainbar/);
+  assert.match(navSrc, /lz-v-navbar/);
+  assert.match(navSrc, /Tüm Kategoriler/);
   assert.match(navSrc, /lazim-mark\.png/);
-  assert.match(navSrc, /Mesajlar/);
   assert.match(navSrc, /Lazım AI/);
   assert.doesNotMatch(navSrc, /Premium Üye/);
   assert.ok(navSrc.indexOf('const isPro') < navSrc.indexOf('const desktopNavItems'));
   assert.ok(navSrc.indexOf('const isAdmin') < navSrc.indexOf('const fullDesktopNav'));
 
   assert.match(css, /\.lz-hv2-assist-bar\s*\{\s*position:\s*static;/);
-  assert.match(css, /\.lz-hv2-trio/);
+  assert.match(css, /\.lz-v-bento/);
 });
