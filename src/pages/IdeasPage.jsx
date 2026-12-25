@@ -96,7 +96,7 @@ export default function IdeasPage() {
                 <div style={{ padding: 16, flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <strong style={{ fontSize: 15.5 }}>{item.title}</strong>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.45, flex: 1 }}>{item.desc}</p>
-                  <div style={{ fontSize: 12, color: '#B08250', fontWeight: 700, marginTop: 4 }}>{item.wall} · {item.floor}</div>
+                  <div style={{ fontSize: 12, color: '#652CE0', fontWeight: 700, marginTop: 4 }}>{item.wall} · {item.floor}</div>
                 </div>
               </article>
             );
@@ -119,7 +119,7 @@ export default function IdeasPage() {
               <span className="badge">{activeIdea.floor}</span>
             </div>
             <p style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.55 }}>{activeIdea.desc}</p>
-            <div style={{ padding: 12, borderRadius: 12, background: '#FAF8F4', border: '1px solid var(--line)', marginBottom: 16 }}>
+            <div style={{ padding: 12, borderRadius: 12, background: '#F6F5FA', border: '1px solid var(--line)', marginBottom: 16 }}>
               <strong style={{ fontSize: 13 }}>Mimar Uygulama İpuçları:</strong>
               <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
                 {activeIdea.tips.map((t, idx) => <li key={idx}>{t}</li>)}

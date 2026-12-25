@@ -342,7 +342,7 @@ export default function AiAssistantPage() {
               <button
                 type="button"
                 onClick={() => navigate(isPro ? '/magazam' : '/market')}
-                style={{ border: 'none', background: 'none', color: '#8D673D', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
+                style={{ border: 'none', background: 'none', color: '#652CE0', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
               >
                 Tümü <ArrowRight size={12} style={{ verticalAlign: -2 }} />
               </button>
@@ -373,7 +373,7 @@ export default function AiAssistantPage() {
               <strong style={{ fontSize: 13.5, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 <Wrench size={14} color="#9C7040" /> Önerilen Ustalar &amp; Mimarlar
               </strong>
-              <button type="button" onClick={() => navigate('/ustalar')} style={{ border: 'none', background: 'none', color: '#8D673D', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" onClick={() => navigate('/ustalar')} style={{ border: 'none', background: 'none', color: '#652CE0', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
                 Tümü
               </button>
             </div>
@@ -403,9 +403,9 @@ export default function AiAssistantPage() {
             ))}
           </div>
 
-          <div className="card" style={{ padding: 12, fontSize: 11.5, color: 'var(--ink-2)', lineHeight: 1.5, background: 'rgba(213, 176, 129, .08)', border: '1px solid rgba(213, 176, 129, .26)' }}>
-            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#F4DEC0', marginBottom: 4 }}>
-              <Sparkles size={13} color="#B5854E" /> Nasıl Çalışır?
+          <div className="card" style={{ padding: 12, fontSize: 11.5, color: '#4A435C', lineHeight: 1.5, background: '#F6F2FE', border: '1px solid #E2D8F3' }}>
+            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#2E1065', marginBottom: 4 }}>
+              <Sparkles size={13} color="#652CE0" /> Nasıl Çalışır?
             </strong>
             <div>
               Soruların güvenli Supabase Edge Function üzerinden Google Gemini modeline iletilir; bağlantı veya anahtar yoksa yerel LAZIM bilgi tabanı kesintisiz devreye girer.

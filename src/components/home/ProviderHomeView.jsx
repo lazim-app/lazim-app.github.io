@@ -68,8 +68,7 @@ export default function ProviderHomeView({ user, projects, proposals }) {
             <button
               type="button"
               onClick={toggleDuty}
-              className={`btn btn-sm ${onDuty ? 'btn-ok' : ''}`}
-              style={{ width: '100%', background: onDuty ? '#10B981' : 'rgba(255,255,255,.1)', color: onDuty ? '#052E16' : '#fff', borderColor: 'transparent', fontWeight: 800 }}
+              className={`lz-duty-btn ${onDuty ? 'is-on' : ''}`}
             >
               <Zap size={14} /> {onDuty ? 'Nöbetçiyim · Acil Çağrı Açık' : '7/24 Nöbetçi Modunu Aç'}
             </button>

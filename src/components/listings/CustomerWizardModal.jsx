@@ -225,7 +225,7 @@ export default function CustomerWizardModal({ initialForm = {}, initialTechSheet
               onClick={() => (idx + 1 === 3 ? goStep3() : setStep(idx + 1))}
               style={{
                 padding: '8px 10px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700,
-                background: step === idx + 1 ? 'var(--grad)' : step > idx + 1 ? '#DCFCE7' : '#F1ECE3',
+                background: step === idx + 1 ? 'var(--grad)' : step > idx + 1 ? '#DCFCE7' : '#F4F0FA',
                 color: step === idx + 1 ? '#fff' : step > idx + 1 ? '#166534' : 'var(--ink-2)',
               }}
             >
@@ -254,7 +254,7 @@ export default function CustomerWizardModal({ initialForm = {}, initialTechSheet
                       style={{
                         textAlign: 'left', padding: '10px 12px', borderRadius: 13, cursor: 'pointer',
                         border: on ? `2px solid ${v.accent}` : '1px solid var(--line)',
-                        background: on ? '#FFF7F3' : '#FAF8F4',
+                        background: on ? '#F6F2FE' : '#F8F7FC',
                       }}
                     >
                       <div style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--ink)' }}>{v.emoji} {v.label}</div>
@@ -436,7 +436,7 @@ export default function CustomerWizardModal({ initialForm = {}, initialTechSheet
           {step === 3 && (
             <div>
               <TechSheetCard techSheet={buildSheetSnapshot()} />
-              <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: '#FAF8F4', border: '1px solid var(--line)', fontSize: 13 }}>
+              <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: '#F6F5FA', border: '1px solid var(--line)', fontSize: 13 }}>
                 <strong>{buildAutoTitle()}</strong>
                 <div style={{ color: 'var(--ink-2)', marginTop: 4 }}>
                   {form.district ? `${form.district}, ` : ''}{form.city} · {form.timeline} · Bütçe: {Number(form.budget_min).toLocaleString('tr-TR')} – {Number(form.budget_max).toLocaleString('tr-TR')} ₺

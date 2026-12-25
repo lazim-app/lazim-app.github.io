@@ -89,7 +89,7 @@ export default function SellerMarketPanel({ state, user, onStateChange, onNotify
 
   return (
     <div>
-      {!section && <div className="card" style={{ marginBottom: 16, background: '#0F172A', color: '#fff', border: '1px solid rgba(16,185,129,.3)' }}>
+      {!section && <div className="lz-dark-banner" style={{ marginBottom: 16, background: '#0F172A', color: '#fff', border: '1px solid rgba(16,185,129,.3)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <span className="badge ok" style={{ background: 'rgba(16,185,129,.22)', color: '#6EE7B7' }}>

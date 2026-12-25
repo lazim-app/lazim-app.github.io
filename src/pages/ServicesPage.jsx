@@ -165,13 +165,13 @@ export default function ServicesPage() {
               className="card"
               style={{
                 padding: '14px 16px', textAlign: 'left', cursor: 'pointer',
-                border: active ? `1.5px solid ${t.accent}` : '1px solid var(--line)',
-                background: active ? 'rgba(213, 176, 129, .16)' : 'rgba(255, 255, 255, .04)',
-                boxShadow: active ? '0 10px 24px -12px rgba(213,176,129,.45)' : 'none',
+                border: active ? '1.5px solid #652CE0' : '1px solid var(--line)',
+                background: active ? '#F6F2FE' : '#FFFFFF',
+                boxShadow: active ? '0 10px 24px -14px rgba(101, 44, 224, .35)' : 'none',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <span style={{ width: 34, height: 34, borderRadius: 10, background: active ? t.accent : 'rgba(213,176,129,.18)', color: active ? '#fff' : '#F4DEC0', display: 'grid', placeItems: 'center' }}>
+                <span style={{ width: 34, height: 34, borderRadius: 10, background: active ? '#652CE0' : '#F4EEFF', color: active ? '#FFFFFF' : '#652CE0', display: 'grid', placeItems: 'center' }}>
                   <Icon size={18} />
                 </span>
                 <span className="badge">{count} Esnaf</span>
@@ -204,7 +204,7 @@ export default function ServicesPage() {
             <div style={{ position: 'relative', flex: '1 1 220px' }}>
               <Search size={15} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--ink-3)' }} />
               <input
-                style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 13.5 }}
+                style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: 10, border: '1px solid #DFD7F0', background: '#F6F6F8', color: '#191922', fontSize: 13.5 }}
                 placeholder={`${currentTab.label} içinde esnaf veya ilçe ara...`}
                 value={q}
                 onChange={e => setQ(e.target.value)}

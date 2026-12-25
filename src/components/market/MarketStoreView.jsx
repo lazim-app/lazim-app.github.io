@@ -187,7 +187,7 @@ export default function MarketStoreView({ view = 'shop' }) {
           </div>
 
           {/* Arama Alanı */}
-          <div className="card" style={{ padding: 16, marginBottom: 16, background: 'linear-gradient(135deg, #14161B 0%, #232734 100%)', color: '#fff', border: 'none' }}>
+          <div className="lz-dark-banner" style={{ padding: 16, marginBottom: 16, background: 'linear-gradient(135deg, #14161B 0%, #232734 100%)', color: '#fff', border: 'none' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: '#FF9C73', marginBottom: 8 }}>
               Ne arıyorsunuz? Satıcıların yüklediği ürünlerde anında arayın, güvenle sipariş verin.
             </div>

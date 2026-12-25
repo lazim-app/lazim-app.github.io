@@ -136,7 +136,7 @@ export default function FavoritesPage() {
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <strong style={{ display: 'block', fontSize: 14.5 }}>{u.name}</strong>
-                    <small style={{ color: '#C2410C', fontWeight: 600 }}>{u.trade}</small>
+                    <small style={{ color: '#652CE0', fontWeight: 600 }}>{u.trade}</small>
                   </div>
                   <button type="button" className="btn btn-sm" onClick={() => removeUsta(u.id)} title="Çıkar"><Trash2 size={13} /></button>
                 </div>

@@ -297,7 +297,7 @@ export default function MessagesPage() {
                 <span className="badge ok" style={{ flex: 'none' }}><ShieldCheck size={12} /> RLS Korumalı</span>
               </div>
 
-              <div ref={bodyRef} style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9, background: '#111016', minHeight: 0 }}>
+              <div ref={bodyRef} style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9, background: '#FAF9FD', minHeight: 0 }}>
                 {realMsgs.map(m => {
                   const mine = m.sender_id === user.id;
                   return (
@@ -326,9 +326,9 @@ export default function MessagesPage() {
                 ))}
               </div>
 
-              <form onSubmit={e => { e.preventDefault(); sendReal(); }} style={{ padding: 10, display: 'flex', gap: 8, background: '#16151C', borderTop: '1px solid var(--line)' }}>
+              <form onSubmit={e => { e.preventDefault(); sendReal(); }} style={{ padding: 10, display: 'flex', gap: 8, background: '#FFFFFF', borderTop: '1px solid #EAE6F5' }}>
                 <input
-                  style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 11, border: '1px solid rgba(213,176,129,.28)', background: '#1F1E26', color: '#F5F2EB', fontSize: 16 }}
+                  style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 11, border: '1px solid #DFD7F0', background: '#F6F6F8', color: '#191922', fontSize: 16 }}
                   placeholder="Proje hakkında mesaj yazın..."
                   value={text}
                   onChange={e => setText(e.target.value)}
@@ -454,7 +454,7 @@ export default function MessagesPage() {
             <span className="badge" style={{ flex: 'none' }}>Demo Sohbet</span>
           </div>
 
-          <div ref={bodyRef} style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9, background: '#111016', minHeight: 0 }}>
+          <div ref={bodyRef} style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9, background: '#FAF9FD', minHeight: 0 }}>
             {activeMsgs.map((m, idx) => {
               const mine = isMine(m);
               return (
@@ -480,9 +480,9 @@ export default function MessagesPage() {
             ))}
           </div>
 
-          <form onSubmit={e => { e.preventDefault(); send(); }} style={{ padding: 10, display: 'flex', gap: 8, background: '#16151C', borderTop: '1px solid var(--line)' }}>
+          <form onSubmit={e => { e.preventDefault(); send(); }} style={{ padding: 10, display: 'flex', gap: 8, background: '#FFFFFF', borderTop: '1px solid #EAE6F5' }}>
             <input
-              style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 11, border: '1px solid rgba(213,176,129,.28)', background: '#1F1E26', color: '#F5F2EB', fontSize: 16 }}
+              style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 11, border: '1px solid #DFD7F0', background: '#F6F6F8', color: '#191922', fontSize: 16 }}
               placeholder={isPro ? 'Müşteriye yanıt yazın...' : `${activeUsta.name} kişisine mesaj yazın...`}
               value={text}
               onChange={e => setText(e.target.value)}

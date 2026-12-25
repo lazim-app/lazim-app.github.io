@@ -66,16 +66,17 @@ export default function NotificationBell({ role = 'customer', compact = false })
         <>
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 75 }} />
           <div
+            className="lz-notif-pop"
             style={{
               position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: 'min(340px, 88vw)',
-              background: '#17161E', color: '#F5F2EB', border: '1px solid rgba(213,176,129,.34)', borderRadius: 16,
-              boxShadow: 'var(--shadow-lg)', zIndex: 80, overflow: 'hidden',
+              background: '#FFFFFF', color: '#191922', border: '1px solid #DFD7F0', borderRadius: 16,
+              boxShadow: '0 20px 44px -12px rgba(25, 25, 34, .22)', zIndex: 80, overflow: 'hidden',
             }}
           >
-            <div style={{ padding: '11px 14px', borderBottom: '1px solid rgba(213,176,129,.22)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(213,176,129,.1)' }}>
-              <strong style={{ fontSize: 13.5 }}>Bildirimler ({list.length})</strong>
+            <div style={{ padding: '11px 14px', borderBottom: '1px solid #EAE6F5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F7F5FC' }}>
+              <strong style={{ fontSize: 13.5, color: '#191922' }}>Bildirimler ({list.length})</strong>
               {unread > 0 && (
-                <button type="button" onClick={handleMarkRead} style={{ border: 'none', background: 'none', color: '#059669', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <button type="button" onClick={handleMarkRead} style={{ border: 'none', background: 'none', color: '#652CE0', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   <CheckCheck size={13} /> Tümünü Oku
                 </button>
               )}
@@ -83,7 +84,7 @@ export default function NotificationBell({ role = 'customer', compact = false })
 
             <div style={{ maxHeight: 310, overflowY: 'auto' }}>
               {!list.length ? (
-                <div style={{ padding: 20, textAlign: 'center', fontSize: 12.5, color: 'var(--ink-3)' }}>
+                <div style={{ padding: 20, textAlign: 'center', fontSize: 12.5, color: '#5E5E72' }}>
                   Henüz bildirim yok. Sipariş verdiğinizde veya durum değiştiğinde burada anlık görünür.
                 </div>
               ) : (
@@ -92,14 +93,14 @@ export default function NotificationBell({ role = 'customer', compact = false })
                     key={n.id}
                     onClick={() => { setOpen(false); handleMarkRead(); navigate(role === 'provider' ? '/gelen-siparisler' : '/siparislerim'); }}
                     style={{
-                      padding: '10px 14px', borderBottom: '1px solid var(--line)', cursor: 'pointer',
-                      background: n.read ? '#fff' : '#FFF7ED',
+                      padding: '10px 14px', borderBottom: '1px solid #EFEBF7', cursor: 'pointer',
+                      background: n.read ? '#FFFFFF' : '#F6F2FE',
                     }}
                   >
-                    <div style={{ fontWeight: 700, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <ShoppingBag size={12} color="#F2542D" /> {n.title}
+                    <div style={{ fontWeight: 700, fontSize: 12.5, color: '#191922', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <ShoppingBag size={12} color="#652CE0" /> {n.title}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 3, lineHeight: 1.4 }}>{n.body}</div>
+                    <div style={{ fontSize: 12, color: '#5E5E72', marginTop: 3, lineHeight: 1.4 }}>{n.body}</div>
                   </div>
                 ))
               )}

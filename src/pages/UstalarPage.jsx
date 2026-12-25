@@ -155,7 +155,7 @@ export default function UstalarPage() {
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</span>
                     {u.verified && <ShieldCheck size={15} color="#10B981" title="Belgeleri Doğrulandı" />}
                   </div>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: '#C2410C' }}>{u.trade}</div>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: '#652CE0' }}>{u.trade}</div>
                 </div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 700, fontSize: 13.5 }}>
                   <Star size={14} fill="#F59E0B" color="#F59E0B" /> {u.liveRating.toFixed(1)}
@@ -216,22 +216,22 @@ export default function UstalarPage() {
                   <h2 style={{ margin: 0, fontSize: 21, display: 'flex', alignItems: 'center', gap: 6 }}>
                     {detail.name} {detail.verified && <ShieldCheck size={18} color="#10B981" />}
                   </h2>
-                  <div style={{ color: '#C2410C', fontWeight: 700, fontSize: 13.5 }}>{detail.trade} · {detail.district}, {detail.city}</div>
+                  <div style={{ color: '#652CE0', fontWeight: 700, fontSize: 13.5 }}>{detail.trade} · {detail.district}, {detail.city}</div>
                 </div>
               </div>
               <button type="button" className="btn btn-sm" onClick={() => setDetail(null)}><X size={16} /></button>
             </div>
 
             <div className="grid-3" style={{ marginBottom: 14 }}>
-              <div style={{ padding: 10, borderRadius: 12, background: 'rgba(213, 176, 129, .08)', border: '1px solid rgba(213, 176, 129, .2)', textAlign: 'center' }}>
+              <div style={{ padding: 10, borderRadius: 12, background: '#F6F5FA', border: '1px solid #E7E6EE', textAlign: 'center' }}>
                 <strong style={{ fontSize: 18 }}>★ {detail.liveRating.toFixed(1)}</strong>
                 <div style={{ fontSize: 11.5, color: 'var(--ink-2)' }}>{detail.liveReviewCount} Değerlendirme</div>
               </div>
-              <div style={{ padding: 10, borderRadius: 12, background: 'rgba(213, 176, 129, .08)', border: '1px solid rgba(213, 176, 129, .2)', textAlign: 'center' }}>
+              <div style={{ padding: 10, borderRadius: 12, background: '#F6F5FA', border: '1px solid #E7E6EE', textAlign: 'center' }}>
                 <strong style={{ fontSize: 18 }}>{detail.jobs}+</strong>
                 <div style={{ fontSize: 11.5, color: 'var(--ink-2)' }}>Tamamlanan İş</div>
               </div>
-              <div style={{ padding: 10, borderRadius: 12, background: 'rgba(213, 176, 129, .08)', border: '1px solid rgba(213, 176, 129, .2)', textAlign: 'center' }}>
+              <div style={{ padding: 10, borderRadius: 12, background: '#F6F5FA', border: '1px solid #E7E6EE', textAlign: 'center' }}>
                 <strong style={{ fontSize: 18 }}>{detail.years} Yıl</strong>
                 <div style={{ fontSize: 11.5, color: 'var(--ink-2)' }}>Mesleki Deneyim</div>
               </div>
@@ -242,7 +242,7 @@ export default function UstalarPage() {
             <h4 style={{ margin: '14px 0 8px' }}>Müşteri Yorumları</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
               {getProviderReviews(detail).slice(0, 5).map((r, i) => (
-                <div key={i} style={{ padding: 10, borderRadius: 11, background: r.isLive ? '#F0FDF4' : '#FAF8F4', border: `1px solid ${r.isLive ? '#BBF7D0' : 'var(--line)'}`, fontSize: 12.5 }}>
+                <div key={i} style={{ padding: 10, borderRadius: 11, background: r.isLive ? '#F0FDF4' : '#F6F5FA', border: `1px solid ${r.isLive ? '#BBF7D0' : 'var(--line)'}`, fontSize: 12.5 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
                     <strong>{r.name} {r.isLive && <span className="badge ok" style={{ fontSize: 10, marginLeft: 4 }}>Yeni</span>}</strong>
                     <span style={{ color: '#D97706' }}>{'★'.repeat(r.rating)}</span>

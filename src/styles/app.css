@@ -10257,3 +10257,240 @@ html, body, #root {
   .lz-v-promo { padding: 16px; }
   .lz-v-promo-copy h2 { font-size: 18px; }
 }
+
+/* =====================================================================
+   WCAG AA Kurumsal Kontrast & Durum Koruması (Kesin Nihai Katman)
+   Tüm sayfalarda metin/arka plan okunabilirliğini, aktif durumları,
+   koyu banner korumalarını ve mobil popup taşma güvenliğini garanti eder.
+   ===================================================================== */
+
+/* 1. Koyu Banner Kartları (.card beyaz !important kuralından izole) */
+.lz-dark-banner {
+  border-radius: 18px;
+  padding: 18px 20px;
+  background: linear-gradient(135deg, #161426 0%, #241C42 100%);
+  color: #FFFFFF;
+  box-shadow: 0 18px 36px -22px rgba(25, 25, 34, .45);
+}
+.lz-dark-banner h1,
+.lz-dark-banner h2,
+.lz-dark-banner h3,
+.lz-dark-banner h4,
+.lz-dark-banner strong {
+  color: #FFFFFF !important;
+}
+.lz-dark-banner p,
+.lz-dark-banner small {
+  color: rgba(255, 255, 255, .86) !important;
+}
+.lz-dark-banner .badge.ok {
+  background: rgba(16, 185, 129, .22) !important;
+  border: 1px solid rgba(110, 231, 183, .45) !important;
+  color: #A7F3D0 !important;
+}
+.lz-dark-banner .btn:not(.btn-ok):not(.btn-brand) {
+  background: rgba(255, 255, 255, .12) !important;
+  border: 1px solid rgba(255, 255, 255, .28) !important;
+  color: #FFFFFF !important;
+}
+.lz-dark-banner .btn:not(.btn-ok):not(.btn-brand):hover {
+  background: rgba(255, 255, 255, .22) !important;
+  border-color: rgba(255, 255, 255, .48) !important;
+  color: #FFFFFF !important;
+}
+.lz-dark-banner .select-ctrl {
+  background-color: #FFFFFF !important;
+  color: #191922 !important;
+  border-color: #DFD7F0 !important;
+}
+.lz-dark-banner .select-ctrl option {
+  background-color: #FFFFFF !important;
+  color: #191922 !important;
+}
+
+/* 2. Hizmet Veren Ana Sayfa Nöbetçi Modu Butonu */
+.lz-duty-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  background: rgba(255, 255, 255, .12);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .15s ease;
+}
+.lz-duty-btn:hover {
+  background: rgba(255, 255, 255, .22);
+  border-color: rgba(255, 255, 255, .48);
+  color: #FFFFFF;
+}
+.lz-duty-btn.is-on {
+  background: #10B981;
+  border-color: #34D399;
+  color: #052E16;
+}
+.lz-duty-btn.is-on:hover {
+  background: #34D399;
+  color: #052E16;
+}
+
+/* 3. 3B Stüdyo Üst Sekmeleri (.studio-bar beyaz zemin üzerinde yüksek kontrast) */
+.studio-tab {
+  background: #F4EEFF !important;
+  border: 1px solid #DDD2F5 !important;
+  color: #2E1065 !important;
+  font-weight: 700;
+}
+.studio-tab:hover {
+  background: #E8DCFE !important;
+  border-color: #B48DF8 !important;
+  color: #1A0B33 !important;
+}
+.studio-tab.on {
+  background: linear-gradient(135deg, #7C3AED 0%, #652CE0 55%, #5B21B6 100%) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10px 22px -12px rgba(101, 44, 224, .65) !important;
+}
+
+/* 4. 3B Stüdyo Aktif Sekme / Chip / Pill / Araç Grubu Durumları */
+.lz-pro3d-pill.gold,
+.lz-pro3d-pill.on,
+.lz-pro3d-rtabs button.on,
+.lz-pro3d-chips button.on,
+.lz-pro3d-subchips button.on,
+.lz-pro3d-tgroup button.on {
+  background: linear-gradient(135deg, #7C3AED 0%, #652CE0 55%, #5B21B6 100%) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 18px -10px rgba(101, 44, 224, .65) !important;
+}
+.lz-pro3d-pill:not(.gold):not(.on):hover,
+.lz-pro3d-rtabs button:not(.on):hover,
+.lz-pro3d-chips button:not(.on):hover,
+.lz-pro3d-subchips button:not(.on):hover,
+.lz-pro3d-tgroup button:not(.on):hover {
+  background: #ECE2FE !important;
+  color: #1A0B33 !important;
+}
+
+/* 5. Açık Zemin Rozetler (.badge.*) — WCAG AA >= 4.5:1 */
+.badge.ok {
+  background: #ECFDF5 !important;
+  border: 1px solid #A7F3D0 !important;
+  color: #065F46 !important;
+}
+.badge.warn {
+  background: #FFFBEB !important;
+  border: 1px solid #FDE68A !important;
+  color: #92400E !important;
+}
+.badge.dark {
+  background: #191922 !important;
+  border: 1px solid #2D2A40 !important;
+  color: #FFFFFF !important;
+}
+
+/* 6. Buton Varyantları (.btn-dark, .btn-ok, :disabled) */
+.btn-dark {
+  background: #191922 !important;
+  border: 1px solid #2D2A40 !important;
+  color: #FFFFFF !important;
+}
+.btn-dark:hover {
+  background: #2C2745 !important;
+  border-color: #652CE0 !important;
+  color: #FFFFFF !important;
+}
+.btn-ok {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+}
+.btn-ok:hover {
+  filter: brightness(1.06);
+  color: #FFFFFF !important;
+}
+.btn:disabled,
+button:disabled.btn,
+.lz-btn-gold:disabled,
+.btn-brand:disabled {
+  background: #ECEAF3 !important;
+  border-color: #D7D2E6 !important;
+  color: #6E6A80 !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  opacity: 0.9 !important;
+}
+
+/* 7. Talep & Teklif Metin Renkleri (Beyaz kart üzerinde >= 4.5:1) */
+.req-offers { color: #652CE0 !important; }
+.req-ok { color: #047857 !important; }
+
+/* 8. Yapay Zekâ Başlangıç Soruları Hover Durumu */
+.lz-ai-starters button:hover {
+  background: #EDE3FF !important;
+  border-color: #B48DF8 !important;
+  color: #2E1065 !important;
+}
+
+/* 9. Mesaj Balonları (.msg-bubble.me net mor zemin + beyaz metin) */
+.msg-bubble.me {
+  background: linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+}
+.msg-bubble.me small {
+  color: rgba(255, 255, 255, .86) !important;
+}
+.msg-bubble:not(.me) small {
+  color: #5B4B75 !important;
+}
+
+/* 10. Global Form Alanı Placeholder & Disabled Okunabilirliği */
+.main-area input,
+.main-area textarea,
+.main-area select {
+  color: #191922;
+}
+.main-area input::placeholder,
+.main-area textarea::placeholder {
+  color: #6B657D !important;
+  opacity: 1 !important;
+}
+.main-area input:disabled,
+.main-area textarea:disabled,
+.main-area select:disabled {
+  background-color: #F0EEF6 !important;
+  border-color: #D9D4E6 !important;
+  color: #5F5A70 !important;
+  cursor: not-allowed !important;
+}
+
+/* 11. Bildirim Açılır Penceresi — Dar Ekran Taşma Güvenliği */
+@media (max-width: 600px) {
+  .lz-notif-pop {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    top: 64px !important;
+    width: auto !important;
+    max-height: calc(100vh - 148px) !important;
+  }
+}
+
+/* 12. Masaüstü Footer Hizalama (.main-area içinde temiz yuvarlatılmış bitiş) */
+@media (min-width: 821px) {
+  .lz-v-footer {
+    margin: 12px 0 0 !important;
+    border-radius: 20px !important;
+  }
+}
