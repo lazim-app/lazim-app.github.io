@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Heart, ArrowRight, ChevronLeft, ChevronRight, Armchair, BedDouble,
-  Lamp, Star, ShieldCheck, Sparkles, MapPin, UtensilsCrossed, Bath, Layers,
-  Paintbrush, Flower2, PanelTop, LayoutGrid, MessageSquare,
+  Heart, ArrowRight, ChevronLeft, ChevronRight, Star, ShieldCheck,
+  MapPin, LayoutGrid, Clock,
 } from 'lucide-react';
-import { IDEAS, USTALAR, ideaPhoto } from '../../data/catalogData';
+import { IDEAS, USTALAR, ideaPhoto, avColor, initials } from '../../data/catalogData';
+import { ROOM_CATEGORIES } from '../../data/vitrinCategories';
 import { scheduleCloudPush } from '../../lib/cloudSync';
 import SmartSearchBar from './SmartSearchBar';
 
@@ -48,17 +48,29 @@ const HERO_SLIDES = [
 ];
 
 const VITRIN_CATEGORIES = [
-  { label: 'Oturma Odası', short: 'Salon', icon: Armchair, to: '/studyo?room=Salon' },
-  { label: 'Yatak Odası', short: 'Yatak Odası', icon: BedDouble, to: '/studyo?room=Yatak%20Odas%C4%B1' },
-  { label: 'Mutfak', short: 'Mutfak', icon: UtensilsCrossed, to: '/studyo?room=Mutfak' },
-  { label: 'Banyo', short: 'Banyo', icon: Bath, to: '/studyo?room=Banyo' },
-  { label: 'Aydınlatma', short: 'Aydınlatma', icon: Lamp, to: '/tasarim-fikirleri' },
-  { label: 'Zemin & Duvar', short: 'Zemin', icon: Layers, to: '/hizmetler' },
-  { label: 'Boya & Dekor', short: 'Boya', icon: Paintbrush, to: '/studyo?tab=photo' },
-  { label: 'Bahçe & Dış Mekân', short: 'Bahçe', icon: Flower2, to: '/tasarim-fikirleri' },
-  { label: 'Perde & Tekstil', short: 'Tekstil', icon: PanelTop, to: '/tasarim-fikirleri' },
-  { label: 'Tümü', short: 'Tümü', icon: LayoutGrid, to: '/hizmetler', mobileOnly: true },
+  ...ROOM_CATEGORIES,
+  { key: 'all', label: 'Tümü', short: 'Tümü', icon: LayoutGrid, to: '/hizmetler', mobileOnly: true },
 ];
+
+const TRADE_FALLBACK_PHOTOS = [
+  [/mimar|tasarım|dekor/i, '1618221195710-dd6b41faaea6'],
+  [/boya|alçı|badana/i, '1630840450974-7c7ddad8bdfe'],
+  [/mutfak|dolap/i, '1652918320907-f9ec8623ab30'],
+  [/banyo|fayans|seramik|tesisat/i, '1584622650111-993a426fbf0a'],
+  [/parke|zemin|marangoz|mobilya/i, '1631679706909-1844bbd07221'],
+  [/elektrik|aydınlatma/i, '1618221195710-dd6b41faaea6'],
+  [/temizlik|yıkama/i, '1600210492486-724fe5c67fb0'],
+  [/bahçe|peyzaj|balkon/i, '1600585154340-be6161a56a0c'],
+  [/nakliyat|çekici|yol|çilingir|kombi|klima|beyaz/i, '1600585154340-be6161a56a0c'],
+];
+
+const getProCoverPhoto = (u) => {
+  if (u?.photos?.[0]) return ideaPhoto({ id: u.photos[0] }, 480);
+  const trade = String(u?.trade || '');
+  const match = TRADE_FALLBACK_PHOTOS.find(([re]) => re.test(trade));
+  const id = match ? match[1] : '1600210492486-724fe5c67fb0';
+  return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=480&q=80`;
+};
 
 export default function CustomerHomeView() {
   const navigate = useNavigate();
@@ -83,39 +95,40 @@ export default function CustomerHomeView() {
 
   const totalSlides = HERO_SLIDES.length;
   const cur = HERO_SLIDES[slide];
-  const bentoIdeas = IDEAS.slice(0, 5);
+  const promoIdeas = IDEAS.slice(0, 4);
+  const compactIdeas = IDEAS.slice(0, 8);
   const featuredPros = [...USTALAR]
     .filter(u => u.verified)
     .sort((a, b) => (b.rating || 0) - (a.rating || 0))
     .slice(0, 4);
 
-  const renderBentoCard = (item, extraClass = '') => {
+  const renderIdeaCard = (item) => {
     if (!item) return null;
     const isSaved = saved.includes(item.id);
     return (
-      <div
+      <article
         key={item.id}
         role="button"
         tabIndex={0}
-        className={`lz-v-bento-card ${extraClass}`}
+        className="lz-v-idea-card"
         onClick={() => navigate(`/studyo?room=${encodeURIComponent(item.room)}&style=${encodeURIComponent(item.style)}`)}
         onKeyDown={e => { if (e.key === 'Enter') navigate(`/studyo?room=${encodeURIComponent(item.room)}&style=${encodeURIComponent(item.style)}`); }}
       >
-        <img src={ideaPhoto(item, 720)} alt={item.title} loading="lazy" />
-        <div className="lz-v-bento-scrim" aria-hidden="true" />
+        <img src={ideaPhoto(item, 560)} alt={item.title} loading="lazy" />
+        <div className="lz-v-idea-scrim" aria-hidden="true" />
         <button
           type="button"
-          className={`lz-v-bento-heart ${isSaved ? 'on' : ''}`}
+          className={`lz-v-idea-heart ${isSaved ? 'on' : ''}`}
           aria-label="Favorilere ekle"
           onClick={e => toggleSave(item.id, e)}
         >
-          <Heart size={16} fill={isSaved ? '#652CE0' : 'none'} />
+          <Heart size={14} fill={isSaved ? '#652CE0' : 'none'} />
         </button>
-        <div className="lz-v-bento-foot">
+        <div className="lz-v-idea-foot">
           <strong>{item.title}</strong>
-          <small>{item.room}  /  {item.style}</small>
+          <small>{item.room} · {item.style}</small>
         </div>
-      </div>
+      </article>
     );
   };
 
@@ -126,19 +139,25 @@ export default function CustomerHomeView() {
         <SmartSearchBar variant="hero" />
       </div>
 
-      {/* 1. KATEGORİ ŞERİDİ (Masaüstü 9'lu, Mobil 5×2) */}
+      {/* 1. GÖRSEL ODA KATEGORİ ŞERİDİ (Masaüstü 9'lu, Mobil 5×2) */}
       <section className="lz-v-cats" aria-label="Kategoriler">
         {VITRIN_CATEGORIES.map((c) => {
           const Icon = c.icon;
           return (
             <Link
-              key={c.label}
+              key={c.key || c.label}
               to={c.to}
-              className={`lz-v-cat ${c.mobileOnly ? 'is-mobile-only' : ''}`}
+              className={`lz-v-cat ${c.photo ? 'has-photo' : ''} ${c.mobileOnly ? 'is-mobile-only' : ''}`}
             >
-              <span className="lz-v-cat-ic" aria-hidden="true">
-                <Icon size={22} strokeWidth={1.75} />
-              </span>
+              {c.photo ? (
+                <span className="lz-v-cat-thumb" aria-hidden="true">
+                  <img src={c.photo} alt="" loading="lazy" />
+                </span>
+              ) : (
+                <span className="lz-v-cat-ic" aria-hidden="true">
+                  <Icon size={22} strokeWidth={1.8} />
+                </span>
+              )}
               <span className="lz-v-cat-lbl lz-v-lbl-pc">{c.label}</span>
               <span className="lz-v-cat-lbl lz-v-lbl-mob">{c.short}</span>
             </Link>
@@ -210,7 +229,7 @@ export default function CustomerHomeView() {
             </div>
             <img
               className="lz-v-promo-img is-square"
-              src={ideaPhoto(bentoIdeas[0], 420)}
+              src={ideaPhoto(promoIdeas[0], 420)}
               alt="3B Tasarım Stüdyosu"
               loading="lazy"
             />
@@ -226,7 +245,7 @@ export default function CustomerHomeView() {
             </div>
             <img
               className="lz-v-promo-img is-circle"
-              src={ideaPhoto(bentoIdeas[3] || bentoIdeas[1], 420)}
+              src={ideaPhoto(promoIdeas[3] || promoIdeas[1], 420)}
               alt="Usta ve Hizmet Bul"
               loading="lazy"
             />
@@ -234,86 +253,113 @@ export default function CustomerHomeView() {
         </div>
       </section>
 
-      {/* 3. ASİMETRİK 5'Lİ BENTO GALERİ: İLHAM VEREN TASARIMLAR */}
+      {/* 3. KOMPAKT İLHAM VEREN TASARIMLAR (8 Kartlık Dengeli Izgara) */}
       <section className="lz-v-sec">
         <div className="lz-v-sec-head">
-          <h2>İlham Veren Tasarımlar</h2>
+          <div>
+            <h2>İlham Veren Tasarımlar</h2>
+            <p className="lz-v-sec-sub">Beğendiğin odaya tıkla, 3B Tasarım Stüdyosu’nda hemen aç.</p>
+          </div>
           <Link to="/tasarim-fikirleri" className="lz-v-sec-link">
             <span>Tümünü Gör</span>
             <ArrowRight size={15} />
           </Link>
         </div>
 
-        <div className="lz-v-bento">
-          {renderBentoCard(bentoIdeas[0], 'is-tall')}
-          <div className="lz-v-bento-col">
-            {renderBentoCard(bentoIdeas[1], 'is-short')}
-            {renderBentoCard(bentoIdeas[2], 'is-med')}
-          </div>
-          <div className="lz-v-bento-col is-alt">
-            {renderBentoCard(bentoIdeas[3], 'is-med')}
-            {renderBentoCard(bentoIdeas[4], 'is-short')}
-          </div>
+        <div className="lz-v-ideas-grid">
+          {compactIdeas.map(renderIdeaCard)}
         </div>
       </section>
 
-      {/* 4. ÖNE ÇIKAN USTALAR VE MİMARLAR */}
+      {/* 4. GELİŞTİRİLMİŞ ÖNE ÇIKAN USTALAR VE MİMARLAR */}
       <section className="lz-v-sec">
         <div className="lz-v-sec-head">
-          <h2>Öne Çıkan Ustalar ve Mimarlar</h2>
+          <div>
+            <h2>Öne Çıkan Ustalar ve Mimarlar</h2>
+            <p className="lz-v-sec-sub">Portfolyosu ve uzmanlık bilgileri doğrulanmış profesyoneller.</p>
+          </div>
           <Link to="/ustalar" className="lz-v-sec-link">
             <span>Tüm Uzmanlar</span>
             <ArrowRight size={15} />
           </Link>
         </div>
 
-        <div className="lz-hv2-pros-grid">
-          {featuredPros.map((u) => (
-            <article
-              key={u.id}
-              className="lz-hv2-pro-card"
-              onClick={() => navigate(`/ustalar?q=${encodeURIComponent(u.name)}`)}
-            >
-              <div className="lz-hv2-pro-top">
-                <span className="lz-hv2-pro-av">
-                  {u.name.split(' ').map(s => s[0]).slice(0, 2).join('')}
-                </span>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="lz-hv2-pro-name-row">
-                    <strong>{u.name}</strong>
-                    {u.verified && <ShieldCheck size={14} color="#059669" style={{ flex: 'none' }} />}
+        <div className="lz-v-pros-grid">
+          {featuredPros.map((u) => {
+            const hasRealRating = Number(u.rating) > 0 && Number(u.reviews) > 0;
+            const coverPhoto = getProCoverPhoto(u);
+            return (
+              <article
+                key={u.id}
+                role="button"
+                tabIndex={0}
+                className="lz-v-pro-card"
+                onClick={() => navigate(`/ustalar?q=${encodeURIComponent(u.name)}`)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') navigate(`/ustalar?q=${encodeURIComponent(u.name)}`);
+                }}
+              >
+                <div className="lz-v-pro-cover">
+                  {coverPhoto ? (
+                    <img src={coverPhoto} alt={`${u.trade} çalışma örneği`} loading="lazy" />
+                  ) : (
+                    <div className="lz-v-pro-cover-fallback" aria-hidden="true" />
+                  )}
+                  <div className="lz-v-pro-badges">
+                    {u.verified && (
+                      <span className="lz-v-pro-pill is-verified">
+                        <ShieldCheck size={12} /> Doğrulanmış
+                      </span>
+                    )}
+                    {u.available && (
+                      <span className="lz-v-pro-pill is-avail">Müsait</span>
+                    )}
                   </div>
-                  <small className="lz-hv2-pro-trade">{u.trade}</small>
                 </div>
-              </div>
-              <div className="lz-hv2-pro-meta">
-                <span>
-                  <MapPin size={13} color="#652CE0" /> {u.city}
-                </span>
-                <span className="lz-hv2-pro-rate">
-                  <Star size={13} fill="#652CE0" color="#652CE0" /> {Number(u.rating || 0).toFixed(2).replace('.', ',')} <small>({u.reviews})</small>
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
 
-      {/* 5. ÇAKIŞMAYAN HIZLI İLETİŞİM & Lazım AI ŞERİDİ */}
-      <section className="lz-hv2-assist-bar" aria-label="Hızlı erişim">
-        <div className="lz-hv2-assist-copy">
-          <strong>Yardıma mı ihtiyacınız var?</strong>
-          <span>Uzmanlara mesaj gönderin veya Lazım AI ile tasarım fikirleri alın.</span>
-        </div>
-        <div className="lz-hv2-assist-actions">
-          <Link to="/mesajlar" className="lz-hv2-assist-btn">
-            <MessageSquare size={16} />
-            <span>Mesajlar</span>
-          </Link>
-          <Link to="/lazim-ai" className="lz-hv2-assist-btn is-ai">
-            <Sparkles size={16} />
-            <span>Lazım AI Asistan</span>
-          </Link>
+                <div className="lz-v-pro-body">
+                  <div className="lz-v-pro-head">
+                    <span
+                      className="lz-v-pro-av"
+                      style={u.avatar_url ? undefined : { background: avColor(u.name) }}
+                    >
+                      {u.avatar_url ? (
+                        <img src={u.avatar_url} alt={u.name} loading="lazy" />
+                      ) : (
+                        initials(u.name)
+                      )}
+                    </span>
+                    <div className="lz-v-pro-id">
+                      <strong>{u.name}</strong>
+                      <span className="lz-v-pro-trade">{u.trade}</span>
+                    </div>
+                  </div>
+
+                  <div className="lz-v-pro-meta">
+                    <span className="lz-v-pro-loc">
+                      <MapPin size={13} /> {[u.district, u.city].filter(Boolean).join(', ')}
+                    </span>
+                    {hasRealRating && (
+                      <span className="lz-v-pro-rate">
+                        <Star size={13} fill="#F59E0B" color="#F59E0B" />
+                        <b>{Number(u.rating).toFixed(1).replace('.', ',')}</b>
+                        <small>({u.reviews})</small>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="lz-v-pro-foot">
+                    <span className="lz-v-pro-exp">
+                      {u.years ? `${u.years} yıl deneyim` : (u.response ? <><Clock size={12} /> {u.response}</> : (u.price || 'Portfolyo'))}
+                    </span>
+                    <span className="lz-v-pro-cta">
+                      İncele <ArrowRight size={13} />
+                    </span>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 

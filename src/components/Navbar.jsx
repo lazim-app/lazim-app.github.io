@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home, LayoutGrid, Compass, Wrench, FileText, MessageSquare, ShieldCheck, LayoutDashboard,
@@ -11,6 +11,7 @@ import { getSyncStatus } from '../lib/cloudSync';
 import { readLocalDb } from '../lib/localDb';
 import { readMarketState } from '../services/marketService';
 import NotificationBell from './NotificationBell';
+import { ROOM_CATEGORIES, MEGA_MENU_SERVICES } from '../data/vitrinCategories';
 
 const STUDIO_CARD_PHOTO = 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=420&q=80';
 
@@ -19,9 +20,7 @@ const CUSTOMER_NAV = [
     { to: '/', label: 'Ana Sayfa', short: 'Ana Sayfa', icon: Home, end: true, mobile: true, primary: true },
   ] },
   { group: 'KEŞFET', items: [
-    { to: '/lazim-ai', label: 'LAZIM AI Asistan', short: 'LAZIM AI', icon: Sparkles },
     { to: '/favoriler', label: 'Favorilerim', short: 'Favoriler', icon: Heart },
-    { to: '/mesajlar', label: 'Mesajlar', short: 'Mesaj', icon: MessageSquare },
   ] },
   { group: 'TASARIM & PLANLAMA', items: [
     { to: '/studyo', label: 'Tasarım Stüdyosu', short: 'Tasarla', icon: Compass, pill: 'Yeni', featured: true, mobile: true },
@@ -81,6 +80,8 @@ export default function Navbar() {
   const uid = user?.id;
   const [badges, setBadges] = useState(() => readBadges(uid));
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [catMenuOpen, setCatMenuOpen] = useState(false);
+  const catMenuRef = useRef(null);
 
   useEffect(() => {
     document.body.style.overflow = sheetOpen ? 'hidden' : '';
@@ -88,6 +89,24 @@ export default function Navbar() {
       document.body.style.overflow = '';
     };
   }, [sheetOpen]);
+
+  useEffect(() => {
+    if (!catMenuOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (catMenuRef.current && !catMenuRef.current.contains(e.target)) {
+        setCatMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setCatMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [catMenuOpen]);
   const [headerQuery, setHeaderQuery] = useState('');
 
   const handleHeaderSearch = (e) => {
@@ -150,7 +169,10 @@ export default function Navbar() {
     };
   }, [uid]);
 
-  useEffect(() => { setSheetOpen(false); }, [pathname]);
+  useEffect(() => {
+    setSheetOpen(false);
+    setCatMenuOpen(false);
+  }, [pathname]);
 
   const syncDot = syncSt === 'live' ? '#22C55E' : syncSt === 'saving' ? '#38BDF8' : '#EAB308';
   const syncText = syncSt === 'live' ? 'Senkron' : syncSt === 'saving' ? 'Eşitleniyor…' : 'Yerel';
@@ -281,36 +303,9 @@ export default function Navbar() {
 
   return (
     <>
-      {/* MASAÜSTÜ TAM GENİŞLİK 3 KATMANLI LAZIM-VİTRİN KURUMSAL ÜST BAR */}
+      {/* MASAÜSTÜ TAM GENİŞLİK 2 KATMANLI LAZIM-VİTRİN KURUMSAL ÜST BAR */}
       <header className={`lz-top-header ${isPro ? 'is-pro' : ''}`}>
-        {/* 1. Üst Yardımcı Şerit */}
-        <div className="lz-v-utilbar">
-          <div className="lz-v-utilbar-in">
-            <span className="lz-v-tagline">Tasarla • Hizmet Bul • Yaşam Alanını Yenile</span>
-            <div className="lz-v-util-links">
-              <Link to={isPro ? '/is-havuzu' : '/ilanlar'}>
-                {isPro ? 'İş Havuzu' : 'Taleplerim'}
-              </Link>
-              <Link to="/mesajlar">
-                <MessageSquare size={13} />
-                <span>Mesajlar</span>
-              </Link>
-              {isRealUser ? (
-                <button type="button" onClick={handleAuthAction}>
-                  <LogOut size={13} />
-                  <span>Çıkış</span>
-                </button>
-              ) : (
-                <Link to="/giris">
-                  <LogIn size={13} />
-                  <span>Giriş Yap</span>
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* 2. Ana Logo + Arama + Bildirim + Kullanıcı Satırı */}
+        {/* 1. Ana Logo + Arama + Bildirim + Kullanıcı Satırı */}
         <div className="lz-v-mainbar">
           <div className="lz-v-mainbar-in">
             <Link to="/" className="lz-top-brand">
@@ -356,14 +351,118 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* 3. Kategori Butonu + Ana Navigasyon + Lazım AI Satırı */}
+        {/* 2. Kategori Mega Menüsü + Ortalanmış Ana Navigasyon */}
         <div className="lz-v-navbar">
           <div className="lz-v-navbar-in">
-            <Link to="/hizmetler" className="lz-v-cat-btn">
-              <LayoutGrid size={16} />
-              <span>Tüm Kategoriler</span>
-              <ChevronDown size={14} />
-            </Link>
+            <div className="lz-v-cat-menu-wrap" ref={catMenuRef}>
+              <button
+                type="button"
+                className={`lz-v-cat-btn ${catMenuOpen ? 'open' : ''}`}
+                aria-expanded={catMenuOpen}
+                aria-haspopup="true"
+                onClick={() => setCatMenuOpen((v) => !v)}
+              >
+                <LayoutGrid size={16} />
+                <span>Tüm Kategoriler</span>
+                <ChevronDown size={14} className="lz-v-cat-chev" />
+              </button>
+
+              {catMenuOpen && (
+                <div className="lz-v-megamenu" role="menu" aria-label="Tüm kategoriler menüsü">
+                  <div className="lz-v-mm-cols">
+                    <div className="lz-v-mm-group">
+                      <div className="lz-v-mm-title">Yaşam Alanları</div>
+                      <div className="lz-v-mm-list">
+                        {ROOM_CATEGORIES.filter((c) => c.group === 'spaces').map((c) => {
+                          const Icon = c.icon;
+                          return (
+                            <Link
+                              key={c.key}
+                              to={c.to}
+                              role="menuitem"
+                              className="lz-v-mm-item"
+                              onClick={() => setCatMenuOpen(false)}
+                            >
+                              <img src={c.photo} alt="" className="lz-v-mm-thumb" loading="lazy" />
+                              <div className="lz-v-mm-meta">
+                                <strong><Icon size={13} /> {c.label}</strong>
+                                <small>{c.sub}</small>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="lz-v-mm-group">
+                      <div className="lz-v-mm-title">Dekorasyon &amp; Yüzeyler</div>
+                      <div className="lz-v-mm-list">
+                        {ROOM_CATEGORIES.filter((c) => c.group === 'decor').map((c) => {
+                          const Icon = c.icon;
+                          return (
+                            <Link
+                              key={c.key}
+                              to={c.to}
+                              role="menuitem"
+                              className="lz-v-mm-item"
+                              onClick={() => setCatMenuOpen(false)}
+                            >
+                              <img src={c.photo} alt="" className="lz-v-mm-thumb" loading="lazy" />
+                              <div className="lz-v-mm-meta">
+                                <strong><Icon size={13} /> {c.label}</strong>
+                                <small>{c.sub}</small>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="lz-v-mm-group">
+                      <div className="lz-v-mm-title">Hizmet &amp; Uzmanlıklar</div>
+                      <div className="lz-v-mm-list">
+                        {MEGA_MENU_SERVICES.map((s) => {
+                          const Icon = s.icon;
+                          return (
+                            <Link
+                              key={s.to}
+                              to={s.to}
+                              role="menuitem"
+                              className="lz-v-mm-item is-service"
+                              onClick={() => setCatMenuOpen(false)}
+                            >
+                              <span className="lz-v-mm-ic" aria-hidden="true">
+                                <Icon size={16} />
+                              </span>
+                              <div className="lz-v-mm-meta">
+                                <strong>{s.label}</strong>
+                                <small>{s.sub}</small>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/studyo"
+                    className="lz-v-mm-promo"
+                    onClick={() => setCatMenuOpen(false)}
+                  >
+                    <img src={STUDIO_CARD_PHOTO} alt="3B Tasarım Stüdyosu" loading="lazy" />
+                    <div className="lz-v-mm-promo-scrim" aria-hidden="true" />
+                    <div className="lz-v-mm-promo-body">
+                      <span className="lz-v-mm-badge">3B Stüdyo</span>
+                      <strong>Odanı Ölçülendir, Renkleri Canlı Dene</strong>
+                      <span className="lz-v-mm-cta">
+                        Tasarıma Başla <ArrowRight size={14} />
+                      </span>
+                    </div>
+                  </Link>
+                </div>
+              )}
+            </div>
 
             <nav className="lz-v-nav-links" aria-label="Ana menü">
               {fullDesktopNav.map((item) => (
@@ -378,10 +477,7 @@ export default function Navbar() {
               ))}
             </nav>
 
-            <Link to="/lazim-ai" className="lz-v-ai-link">
-              <Sparkles size={16} />
-              <span>Lazım AI</span>
-            </Link>
+            <div className="lz-v-nav-spacer" aria-hidden="true" />
           </div>
         </div>
       </header>

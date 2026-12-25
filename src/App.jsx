@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { startCloudSync } from './lib/cloudSync';
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
+import FloatingQuickActions from './components/FloatingQuickActions';
 import WelcomeSplash from './components/WelcomeSplash';
 import { parseOAuthCallbackParams } from './services/oauthService';
 import { withChunkRetry, isChunkLoadError, attemptChunkReload } from './lib/chunkRecovery';
@@ -200,6 +201,7 @@ function AppShell() {
           </Routes>
         </Suspense>
       </main>
+      {!isStandaloneAuth && !isStudio && <FloatingQuickActions />}
     </div>
     </>
   );

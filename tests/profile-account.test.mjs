@@ -45,31 +45,48 @@ test('app.css enforces high-contrast light form focus states and professional si
   assert.match(css, /\.lz-lux-nav-item\s*\{\s*color:\s*#1E1B2E !important;/);
 });
 
-test('Lazim-Vitrin layout keeps 3-tier header, asymmetric showcase, 5-card bento, and dark footer', () => {
+test('Vitrin redesign removes utilbar, centers nav, adds visual megamenu, floating actions, compact gallery, and upgraded pros', () => {
   const homeSrc = fs.readFileSync(path.join(ROOT, 'src/components/home/CustomerHomeView.jsx'), 'utf8');
   const navSrc = fs.readFileSync(path.join(ROOT, 'src/components/Navbar.jsx'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
+  const fabSrc = fs.readFileSync(path.join(ROOT, 'src/components/FloatingQuickActions.jsx'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/app.css'), 'utf8');
 
+  // Home sections
   assert.match(homeSrc, /Hayalindeki mekânı/);
   assert.match(homeSrc, /3B Tasarım Stüdyosu/);
   assert.match(homeSrc, /Usta &amp; Hizmet Bul/);
   assert.match(homeSrc, /İlham Veren Tasarımlar/);
-  assert.match(homeSrc, /Boya & Dekor/);
-  assert.match(homeSrc, /lz-v-showcase/);
-  assert.match(homeSrc, /lz-v-bento/);
-  assert.match(homeSrc, /lz-hv2-assist-bar/);
+  assert.match(homeSrc, /lz-v-cat-thumb/);
+  assert.match(homeSrc, /lz-v-ideas-grid/);
+  assert.match(homeSrc, /lz-v-pro-card/);
+  assert.match(homeSrc, /hasRealRating/);
+  assert.doesNotMatch(homeSrc, /lz-hv2-assist-bar/);
   assert.match(homeSrc, /© 2026 Lazım/);
 
-  assert.match(navSrc, /lz-v-utilbar/);
+  // Header & megamenu
+  assert.doesNotMatch(navSrc, /lz-v-utilbar/);
+  assert.doesNotMatch(navSrc, /Tasarla • Hizmet Bul • Yaşam Alanını Yenile/);
+  assert.doesNotMatch(navSrc, /lz-v-ai-link/);
   assert.match(navSrc, /lz-v-mainbar/);
   assert.match(navSrc, /lz-v-navbar/);
+  assert.match(navSrc, /lz-v-megamenu/);
+  assert.match(navSrc, /lz-v-nav-spacer/);
   assert.match(navSrc, /Tüm Kategoriler/);
   assert.match(navSrc, /lazim-mark\.png/);
-  assert.match(navSrc, /Lazım AI/);
   assert.doesNotMatch(navSrc, /Premium Üye/);
   assert.ok(navSrc.indexOf('const isPro') < navSrc.indexOf('const desktopNavItems'));
   assert.ok(navSrc.indexOf('const isAdmin') < navSrc.indexOf('const fullDesktopNav'));
 
-  assert.match(css, /\.lz-hv2-assist-bar\s*\{\s*position:\s*static;/);
-  assert.match(css, /\.lz-v-bento/);
+  // Floating Mesajlar + Lazım AI actions
+  assert.match(appSrc, /<FloatingQuickActions\s*\/>/);
+  assert.match(fabSrc, /to="\/mesajlar"/);
+  assert.match(fabSrc, /to="\/lazim-ai"/);
+  assert.match(fabSrc, /Lazım AI/);
+
+  // CSS rules present
+  assert.match(css, /\.lz-v-megamenu/);
+  assert.match(css, /\.lz-v-ideas-grid/);
+  assert.match(css, /\.lz-v-pro-card/);
+  assert.match(css, /\.lz-fab-stack/);
 });
