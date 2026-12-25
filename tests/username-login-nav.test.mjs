@@ -15,21 +15,21 @@ import {
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 test('authIdentifier normalizes and validates usernames and emails cleanly', () => {
-  assert.equal(normalizeUsername('  @Furkan_35 '), 'furkan_35');
-  assert.equal(normalizeUsername('@@Mimar.Ali'), 'mimar.ali');
-  assert.equal(isValidUsername('@furkan_35'), true);
+  assert.equal(normalizeUsername('  @Kullanici_01 '), 'kullanici_01');
+  assert.equal(normalizeUsername('@@Mimar.Ofis'), 'mimar.ofis');
+  assert.equal(isValidUsername('@kullanici_01'), true);
   assert.equal(isValidUsername('ab'), false);
   assert.equal(isValidUsername('bad user'), false);
   assert.equal(isValidUsername('_leading'), false);
-  assert.equal(isValidEmail('furkan@example.com'), true);
-  assert.equal(isValidEmail('furkan_35'), false);
+  assert.equal(isValidEmail('ornek@lazim.app'), true);
+  assert.equal(isValidEmail('kullanici_01'), false);
 });
 
 test('authIdentifier builds and detects synthetic emails for username-only accounts', () => {
-  const synth = buildSyntheticEmailForUsername('@Furkan_35');
-  assert.equal(synth, `furkan_35@${INTERNAL_USERNAME_DOMAIN}`);
+  const synth = buildSyntheticEmailForUsername('@Kullanici_01');
+  assert.equal(synth, `kullanici_01@${INTERNAL_USERNAME_DOMAIN}`);
   assert.equal(isSyntheticEmail(synth), true);
-  assert.equal(isSyntheticEmail('furkan@gmail.com'), false);
+  assert.equal(isSyntheticEmail('ornek@gmail.com'), false);
   assert.equal(buildSyntheticEmailForUsername(''), '');
 });
 
@@ -40,15 +40,15 @@ test('parseLoginIdentifier distinguishes email, username, @username, and empty i
     value: 'user@example.com',
     fallbackEmail: 'user@example.com',
   });
-  assert.deepEqual(parseLoginIdentifier('furkan_35'), {
+  assert.deepEqual(parseLoginIdentifier('kullanici_01'), {
     kind: 'username',
-    value: 'furkan_35',
-    fallbackEmail: `furkan_35@${INTERNAL_USERNAME_DOMAIN}`,
+    value: 'kullanici_01',
+    fallbackEmail: `kullanici_01@${INTERNAL_USERNAME_DOMAIN}`,
   });
-  assert.deepEqual(parseLoginIdentifier('@Furkan_35'), {
+  assert.deepEqual(parseLoginIdentifier('@Kullanici_01'), {
     kind: 'username',
-    value: 'furkan_35',
-    fallbackEmail: `furkan_35@${INTERNAL_USERNAME_DOMAIN}`,
+    value: 'kullanici_01',
+    fallbackEmail: `kullanici_01@${INTERNAL_USERNAME_DOMAIN}`,
   });
 });
 
@@ -69,7 +69,8 @@ test('App.jsx clears lz-kb-open on route/auth transitions and skips it on standa
 
 test('RegisterWizard supports username-only or email-only registration and clears keyboard class', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/components/auth/RegisterWizard.jsx'), 'utf8');
-  assert.match(src, /placeholder="Kullanıcı Adı \(örn\. furkan_35\)"/);
+  assert.match(src, /placeholder="Kullanıcı Adı"/);
+  assert.doesNotMatch(src, /furkan/i);
   assert.match(src, /placeholder="E-posta Adresi \(Kullanıcı adı varsa opsiyonel\)"/);
   assert.match(src, /if \(!cleanUser && !cleanEmail\)/);
   assert.match(src, /username:\s*normalizeUsername\(username\)/);

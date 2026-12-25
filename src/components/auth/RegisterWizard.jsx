@@ -537,7 +537,7 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
               autoCapitalize="none"
               autoCorrect="off"
               className="lz-auth-input"
-              placeholder="Kullanıcı Adı (örn. furkan_35)"
+              placeholder="Kullanıcı Adı"
               value={username}
               onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ''))}
             />
