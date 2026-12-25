@@ -45,24 +45,30 @@ test('app.css enforces high-contrast light form focus states and professional si
   assert.match(css, /\.lz-lux-nav-item\s*\{\s*color:\s*#1E1B2E !important;/);
 });
 
-test('corporate Home V2 layout keeps non-overlapping Messages and LAZIM AI controls', () => {
+test('corporate Home V2 layout keeps 2-row Lazım header, 3 feature cards, and non-overlapping actions', () => {
   const homeSrc = fs.readFileSync(path.join(ROOT, 'src/components/home/CustomerHomeView.jsx'), 'utf8');
-  const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(ROOT, 'src/components/Navbar.jsx'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/app.css'), 'utf8');
 
-  assert.match(homeSrc, /Evin için /);
-  assert.match(homeSrc, /Tasarım Stüdyosu/);
-  assert.match(homeSrc, /Hizmet Bul/);
-  assert.match(homeSrc, /İlham Veren Projeler/);
+  assert.match(homeSrc, /Hayalindeki mekânı/);
+  assert.match(homeSrc, /3B Tasarım Stüdyosu/);
+  assert.match(homeSrc, /Usta &amp; Hizmet Bul/);
+  assert.match(homeSrc, /Tasarım Galerisi/);
+  assert.match(homeSrc, /İlham Veren Tasarımlar/);
+  assert.match(homeSrc, /Boya & Dekor/);
+  assert.match(homeSrc, /Lazım ile/);
   assert.match(homeSrc, /lz-hv2-assist-bar/);
   assert.match(homeSrc, /to="\/mesajlar"/);
   assert.match(homeSrc, /to="\/lazim-ai"/);
-  assert.match(homeSrc, /Oturma Odası/);
-  assert.match(homeSrc, /Tüm Kategoriler/);
+  assert.doesNotMatch(homeSrc, /LAZİM/);
 
-  assert.match(appSrc, /pc-quick-btn/);
-  assert.match(appSrc, /aria-label="Mesajlar"/);
-  assert.match(appSrc, /aria-label="LAZIM AI Asistan"/);
+  assert.match(navSrc, /lz-top-header/);
+  assert.match(navSrc, /lz-top-nav/);
+  assert.match(navSrc, /lazim-mark\.png/);
+  assert.match(navSrc, /Mesajlar/);
+  assert.match(navSrc, /Lazım AI/);
+  assert.doesNotMatch(navSrc, /Premium Üye/);
 
   assert.match(css, /\.lz-hv2-assist-bar\s*\{\s*position:\s*static;/);
+  assert.match(css, /\.lz-hv2-trio/);
 });

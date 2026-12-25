@@ -4,7 +4,7 @@ import {
   Home, LayoutGrid, Compass, Wrench, FileText, MessageSquare, ShieldCheck, LayoutDashboard,
   ShoppingCart, Package, Briefcase, Hammer, Store, DraftingCompass, Menu, X, User, Lock,
   LogIn, LogOut, Heart, Sparkles, Palette, ChevronRight, ChevronLeft, Settings, Headphones,
-  Crown, ArrowRight,
+  Crown, ArrowRight, Search,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSyncStatus } from '../lib/cloudSync';
@@ -81,6 +81,43 @@ export default function Navbar() {
   const uid = user?.id;
   const [badges, setBadges] = useState(() => readBadges(uid));
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState('');
+
+  const handleHeaderSearch = (e) => {
+    e.preventDefault();
+    const s = headerQuery.trim().toLocaleLowerCase('tr-TR');
+    if (!s) { navigate('/lazim-ai'); return; }
+    if (/3b|cad|tasar|oda|plan|röleve|studio/.test(s)) navigate('/studyo');
+    else if (/fikir|ilham|dekorasyon|aydınlatma|mobilya|bahçe|perde/.test(s)) navigate('/tasarim-fikirleri');
+    else if (/çilingir|nakliyat|temizlik|kombi|klima|acil|tesisat|elektrik|boya|parke|fayans|seramik|tadilat/.test(s)) navigate('/hizmetler');
+    else if (/mimar|usta/.test(s)) navigate(`/ustalar?q=${encodeURIComponent(headerQuery.trim())}`);
+    else navigate(`/ustalar?q=${encodeURIComponent(headerQuery.trim())}`);
+    setHeaderQuery('');
+  };
+
+  const desktopNavItems = isPro
+    ? [
+        { to: '/', label: 'Panel', end: true },
+        { to: '/is-havuzu', label: 'İş Havuzu' },
+        { to: '/verdigim-teklifler', label: 'Tekliflerim' },
+        { to: '/aktif-isler', label: 'Aktif İşler' },
+        { to: '/studyo', label: 'CAD Masası' },
+        { to: '/ustalar', label: 'Vitrin' },
+        { to: '/mesajlar', label: 'Mesajlar' },
+      ]
+    : [
+        { to: '/', label: 'Ana Sayfa', end: true },
+        { to: '/studyo', label: 'Tasarım Stüdyosu' },
+        { to: '/tasarim-fikirleri', label: 'Tasarım Galerisi' },
+        { to: '/hizmetler', label: 'Hizmet Çağır' },
+        { to: '/ustalar', label: 'Ustalar & Mimarlar' },
+        { to: '/ilanlar', label: 'Taleplerim' },
+        { to: '/mesajlar', label: 'Mesajlar' },
+        { to: '/lazim-ai', label: 'Lazım AI' },
+      ];
+  const fullDesktopNav = isAdmin
+    ? [...desktopNavItems, { to: '/admin', label: 'Admin' }]
+    : desktopNavItems;
 
   const isPro = user?.role === 'provider' || user?.role === 'architect' || user?.role === 'seller';
   const isRealUser = Boolean(user && !user.isDemo && !String(user.id || '').startsWith('demo-'));
@@ -241,10 +278,76 @@ export default function Navbar() {
 
   return (
     <>
-      {/* MASAÜSTÜ SOL MENÜ */}
-      <aside className={`sidebar lz-lux-sidebar ${isPro ? 'is-pro' : ''}`}>
-        {renderMenuBody(false)}
-      </aside>
+      {/* MASAÜSTÜ TAM GENİŞLİK 2 SATIRLI KURUMSAL ÜST BAR */}
+      <header className={`lz-top-header ${isPro ? 'is-pro' : ''}`}>
+        <div className="lz-top-row1">
+          <Link to="/" className="lz-top-brand">
+            <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="Lazım" className="lz-top-logo" />
+            <span className="lz-top-wordmark">
+              Lazım {isPro && <span className="lz-lux-pro-tag">PRO</span>}
+            </span>
+            <span className="lz-top-divider" aria-hidden="true" />
+            <span className="lz-top-tagline">Tasarla • Hizmet Bul • Yaşam Alanını Yenile</span>
+          </Link>
+
+          <form className="lz-top-search" onSubmit={handleHeaderSearch}>
+            <Search size={17} className="lz-top-search-ic" aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="Mutfak tadilatı, iç mimar, boya ustası, 3B tasarım..."
+              value={headerQuery}
+              onChange={(e) => setHeaderQuery(e.target.value)}
+              aria-label="Hizmet, usta veya tasarım ara"
+            />
+            <button type="submit" className="lz-top-search-btn" aria-label="Ara">
+              <Search size={16} />
+            </button>
+          </form>
+
+          <div className="lz-top-utils">
+            <NotificationBell role={isPro ? 'provider' : 'customer'} />
+            <Link to={isRealUser ? '/profil' : '/giris'} className="lz-top-user">
+              <span className="lz-top-user-av">
+                {user?.avatar_url ? (
+                  <img src={user.avatar_url} alt={user?.full_name || 'Profil'} />
+                ) : (
+                  <User size={16} />
+                )}
+              </span>
+              <span className="lz-top-user-meta">
+                <strong>{isRealUser ? (user?.full_name || 'Hesabım') : 'Giriş Yap'}</strong>
+                <small>{isRealUser ? (membership?.label || 'Standart Üye') : 'Hesap Oluştur'}</small>
+              </span>
+            </Link>
+            {isRealUser && (
+              <button
+                type="button"
+                className="lz-top-logout"
+                onClick={handleAuthAction}
+                aria-label="Çıkış Yap"
+                title="Çıkış Yap"
+              >
+                <LogOut size={16} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="lz-top-row2">
+          <nav className="lz-top-nav" aria-label="Ana menü">
+            {fullDesktopNav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => `lz-top-link ${isActive ? 'active' : ''}`}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      </header>
 
       {/* MOBİL ÜST BAR */}
       <header className="mobile-top">

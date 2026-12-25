@@ -9260,3 +9260,330 @@ select.btn option, .select-ctrl option, .field select option {
   .lz-hv2-pros-grid { grid-template-columns: minmax(0, 1fr); }
   .lz-hv2-proj-card { height: 200px; }
 }
+
+/* =========================================================================
+   TAM GENİŞLİK 2 SATIRLI KURUMSAL ÜST BAR + 3'LÜ KART ANA SAYFA V3
+   (Aktif Lazım logosu, "Lazım" yazımı, sıfır çakışma)
+   ========================================================================= */
+.shell {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 100vh;
+}
+.main-area {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 20px 28px 36px;
+}
+.main-area.studio-mode {
+  max-width: 100% !important;
+  padding: 12px 16px 24px;
+}
+.main-area.auth-full-mode {
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.lz-top-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  width: 100%;
+  background: rgba(255, 255, 255, .96);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #EAE2F6;
+  box-shadow: 0 8px 24px -18px rgba(43, 16, 85, .18);
+}
+.lz-top-row1 {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 12px 28px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.lz-top-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex: none;
+}
+.lz-top-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  object-fit: cover;
+  box-shadow: 0 8px 18px -10px rgba(109, 40, 217, .48);
+}
+.lz-top-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  color: #2B0862;
+  line-height: 1;
+}
+.lz-top-divider {
+  width: 1px;
+  height: 22px;
+  background: #DFD6F0;
+  margin: 0 4px;
+}
+.lz-top-tagline {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4C3A6E;
+  white-space: nowrap;
+}
+.lz-top-search {
+  flex: 1;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 99px;
+  background: #F4F0FA;
+  border: 1.5px solid #E2D8F3;
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.lz-top-search:focus-within {
+  background: #FFFFFF;
+  border-color: #7C3AED;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, .14);
+}
+.lz-top-search-ic {
+  color: #5B4B75;
+  flex: none;
+}
+.lz-top-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  color: #1A0B33;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 0;
+}
+.lz-top-search input::placeholder {
+  color: #6B6184;
+}
+.lz-top-search-btn {
+  width: 38px;
+  height: 36px;
+  border-radius: 99px;
+  border: none;
+  background: linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition: filter .15s ease;
+}
+.lz-top-search-btn:hover { filter: brightness(1.08); }
+
+.lz-top-utils {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.lz-top-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 99px;
+  background: #F7F3FF;
+  border: 1px solid #E5DBFA;
+  text-decoration: none;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.lz-top-user:hover {
+  background: #EFE7FE;
+  border-color: #C4B5FD;
+}
+.lz-top-user-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #EAE0FC;
+  color: #5B21B6;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+.lz-top-user-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lz-top-user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.lz-top-user-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1E1B2E;
+  white-space: nowrap;
+}
+.lz-top-user-meta small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6E5423;
+  background: #F4EFE6;
+  border: 1px solid #E8DEC9;
+  border-radius: 99px;
+  padding: 1px 7px;
+  margin-top: 2px;
+  width: fit-content;
+}
+.lz-top-logout {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #E5DBFA;
+  background: #FFFFFF;
+  color: #4C3A6E;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.lz-top-logout:hover {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+}
+
+.lz-top-row2 {
+  border-top: 1px solid #F2ECFA;
+  background: #FFFFFF;
+}
+.lz-top-nav {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow-x: auto;
+}
+.lz-top-link {
+  position: relative;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #2B243D;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  transition: color .15s ease, border-color .15s ease;
+}
+.lz-top-link:hover {
+  color: #6D28D9;
+}
+.lz-top-link.active {
+  color: #5B21B6;
+  font-weight: 800;
+  border-bottom-color: #6D28D9;
+}
+
+/* 3'lü Özellik Kartı Satırı */
+.lz-hv2-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.lz-hv2-feat.is-gallery {
+  background:
+    radial-gradient(240px 160px at 90% 20%, rgba(192, 132, 252, .22), transparent 72%),
+    linear-gradient(135deg, #FFFFFF 0%, #F7F2FE 100%);
+  border: 1px solid #E2D8F3;
+  color: #1A0B33;
+  box-shadow: 0 14px 28px -20px rgba(91, 33, 182, .22);
+}
+.lz-hv2-feat.is-gallery .lz-hv2-feat-copy h2 { color: #1A0B33; }
+.lz-hv2-feat.is-gallery .lz-hv2-feat-copy p { color: #4C3A6E; }
+.lz-hv2-mini-room {
+  width: 118px;
+  height: 112px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(216, 180, 254, .45);
+  box-shadow: 0 14px 26px -14px rgba(10, 2, 26, .65);
+  flex: none;
+}
+.lz-hv2-mini-room img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lz-hv2-gallery-stack {
+  position: relative;
+  width: 120px;
+  height: 106px;
+  flex: none;
+}
+.lz-hv2-gallery-stack img {
+  position: absolute;
+  width: 92px;
+  height: 82px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 12px 24px -14px rgba(43, 16, 85, .42);
+}
+.lz-hv2-gallery-stack img.back {
+  top: 0;
+  left: 0;
+  transform: rotate(-8deg);
+}
+.lz-hv2-gallery-stack img.front {
+  bottom: 0;
+  right: 0;
+  transform: rotate(6deg);
+}
+
+/* Bölüm başlığı sol mor vurgu çizgisi */
+.lz-hv2-sec-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lz-hv2-sec-bar {
+  width: 5px;
+  height: 36px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #9333EA 0%, #5B21B6 100%);
+  flex: none;
+}
+
+@media (max-width: 1180px) {
+  .lz-top-tagline,
+  .lz-top-divider { display: none; }
+  .lz-hv2-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lz-hv2-trio .lz-hv2-feat.is-gallery { grid-column: span 2; }
+}
+@media (max-width: 960px) {
+  .lz-top-header { display: none !important; }
+  .main-area {
+    padding: 14px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  .lz-hv2-trio { grid-template-columns: minmax(0, 1fr); }
+  .lz-hv2-trio .lz-hv2-feat.is-gallery { grid-column: auto; }
+  .lz-hv2-mini-room,
+  .lz-hv2-gallery-stack { display: none; }
+}

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Heart, ArrowRight, ChevronLeft, ChevronRight, Wrench, Armchair, BedDouble,
   Lamp, Star, ShieldCheck, Sparkles, MapPin, UtensilsCrossed, Bath, Layers,
-  Paintbrush, Flower2, PanelTop, LayoutGrid, MessageSquare,
+  Paintbrush, Flower2, PanelTop, LayoutGrid, MessageSquare, Box, HardHat,
 } from 'lucide-react';
 import { IDEAS, USTALAR, ideaPhoto } from '../../data/catalogData';
 import { scheduleCloudPush } from '../../lib/cloudSync';
@@ -19,11 +19,11 @@ const readSaved = () => {
 
 const HERO_SLIDES = [
   {
-    eyebrow: 'LAZIM',
-    titleLine1: 'Evin için ',
+    eyebrow: 'Lazım ile',
+    titleLine1: 'Hayalindeki mekânı',
     titleEm: 'tasarla,',
-    titleLine2: 'doğru ustayı bul.',
-    sub: "Tasarım, tadilat ve yaşam alanların için ihtiyacın olan uzmanlar Lazım'da.",
+    titleLine2: ' gerçeğe dönüştür.',
+    sub: 'Tasarım, tadilat ve uzman hizmetleri tek platformda.',
     primaryLabel: 'Tasarım Stüdyosuna Başla',
     primaryTo: '/studyo',
     secondaryLabel: 'Hizmet Çağır',
@@ -31,10 +31,10 @@ const HERO_SLIDES = [
     photo: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=80',
   },
   {
-    eyebrow: '3B ODA STÜDYOSU',
-    titleLine1: 'Odanı ',
-    titleEm: '3B çiz,',
-    titleLine2: 'renkleri anında gör.',
+    eyebrow: '3B Oda Stüdyosu',
+    titleLine1: 'Odanı 3B çiz,',
+    titleEm: 'renkleri',
+    titleLine2: ' anında gör.',
     sub: 'Kendi odanın ölçülerini gir veya fotoğrafını yükle, 213 RAL tonunu gerçek ışıkla dene.',
     primaryLabel: 'Stüdyoyu Aç',
     primaryTo: '/studyo',
@@ -43,10 +43,10 @@ const HERO_SLIDES = [
     photo: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1600&q=80',
   },
   {
-    eyebrow: 'DOĞRULANMIŞ UZMANLAR',
-    titleLine1: 'Projen için ',
-    titleEm: 'güvenilir',
-    titleLine2: 'usta ve mimarlar.',
+    eyebrow: 'Doğrulanmış Uzmanlar',
+    titleLine1: 'Projen için güvenilir',
+    titleEm: 'usta ve',
+    titleLine2: ' mimarlar.',
     sub: 'Belgeli ustalar ve mimarlardan şeffaf teklif al, projelerini tek yerden yönet.',
     primaryLabel: 'Uzmanları İncele',
     primaryTo: '/ustalar',
@@ -63,7 +63,7 @@ const HOME_CATEGORIES = [
   { label: 'Banyo', icon: Bath, to: '/studyo?room=Banyo' },
   { label: 'Aydınlatma', icon: Lamp, to: '/tasarim-fikirleri' },
   { label: 'Zemin & Duvar', icon: Layers, to: '/hizmetler' },
-  { label: 'Boya', icon: Paintbrush, to: '/studyo?tab=photo' },
+  { label: 'Boya & Dekor', icon: Paintbrush, to: '/studyo?tab=photo' },
   { label: 'Bahçe & Dış Mekan', icon: Flower2, to: '/tasarim-fikirleri' },
   { label: 'Perde & Tekstil', icon: PanelTop, to: '/tasarim-fikirleri' },
   { label: 'Tüm Kategoriler', icon: LayoutGrid, to: '/hizmetler' },
@@ -120,23 +120,24 @@ export default function CustomerHomeView() {
 
         <div className="lz-hv2-hero-body">
           <div className="lz-hv2-hero-eyebrow">
-            <span />
             {cur.eyebrow}
+            <span />
           </div>
           <h1>
             {cur.titleLine1}
-            <em>{cur.titleEm}</em>
             <br />
+            <em>{cur.titleEm}</em>
             {cur.titleLine2}
           </h1>
           <p>{cur.sub}</p>
           <div className="lz-hv2-hero-cta">
             <Link to={cur.primaryTo} className="lz-hv2-btn-primary">
+              <Box size={16} />
               <span>{cur.primaryLabel}</span>
               <ArrowRight size={16} />
             </Link>
             <Link to={cur.secondaryTo} className="lz-hv2-btn-outline">
-              <Wrench size={15} />
+              <HardHat size={15} />
               <span>{cur.secondaryLabel}</span>
             </Link>
           </div>
@@ -183,54 +184,67 @@ export default function CustomerHomeView() {
         </div>
       </section>
 
-      {/* 3. ÇİFT KURUMSAL ÖZELLİK KARTI (TASARIM STÜDYOSU + HİZMET BUL) */}
-      <section className="lz-hv2-dual" aria-label="Ana hizmet modülleri">
+      {/* 3. ÜÇLÜ KURUMSAL ÖZELLİK KARTI */}
+      <section className="lz-hv2-trio" aria-label="Ana hizmet modülleri">
         <article className="lz-hv2-feat is-studio">
           <div className="lz-hv2-feat-copy">
-            <h2>Tasarım Stüdyosu</h2>
-            <p>Mekanını 3B olarak tasarla, ölçülendir ve gerçekçi bir şekilde gör.</p>
+            <h2>3B Tasarım Stüdyosu</h2>
+            <p>Mekanını 3 boyutlu tasarla, ölçülendir ve gerçeğe yakın gör.</p>
             <Link to="/studyo" className="lz-hv2-feat-btn">
               <span>Tasarımına Başla</span>
               <ArrowRight size={15} />
             </Link>
           </div>
-          <svg className="lz-hv2-studio-wire" viewBox="0 0 260 170" fill="none" aria-hidden="true">
-            <path d="M24 142L126 102L242 138L140 166L24 142Z" stroke="#D8B4FE" strokeOpacity="0.65" strokeWidth="1.5" />
-            <path d="M24 44L126 14L242 42L140 72L24 44Z" stroke="#C084FC" strokeOpacity="0.55" strokeWidth="1.4" />
-            <path d="M24 44V142M126 14V102M242 42V138M140 72V166" stroke="#A855F7" strokeOpacity="0.55" strokeWidth="1.4" strokeDasharray="4 4" />
-            <rect x="86" y="96" width="84" height="36" rx="8" fill="#6D28D9" fillOpacity="0.45" stroke="#E9D5FF" strokeWidth="1.3" />
-            <rect x="96" y="84" width="64" height="16" rx="6" fill="#7C3AED" fillOpacity="0.55" stroke="#E9D5FF" strokeWidth="1.2" />
-            <circle cx="198" cy="118" r="14" fill="#9333EA" fillOpacity="0.35" stroke="#D8B4FE" strokeWidth="1.2" />
-          </svg>
+          <div className="lz-hv2-mini-room" aria-hidden="true">
+            <img src={ideaPhoto(inspiringIdeas[0], 420)} alt="" loading="lazy" />
+          </div>
         </article>
 
         <article className="lz-hv2-feat is-service">
           <div className="lz-hv2-feat-copy">
-            <h2>Hizmet Bul</h2>
-            <p>Onaylı ustalar ve mimarlardan ihtiyacına özel hizmet al.</p>
+            <h2>Usta &amp; Hizmet Bul</h2>
+            <p>Doğrulanmış ustalar ve mimarlardan ihtiyacına uygun hizmet al.</p>
             <Link to="/ustalar" className="lz-hv2-feat-btn is-light">
-              <span>Usta &amp; Mimar Bul</span>
+              <span>Usta Bul</span>
               <ArrowRight size={15} />
             </Link>
           </div>
           <div className="lz-hv2-service-mark" aria-hidden="true">
             <img src={`${import.meta.env.BASE_URL}assets/lazim-mark.png`} alt="" />
             <span className="lz-hv2-service-badge">
-              <ShieldCheck size={14} /> Onaylı Uzmanlar
+              <ShieldCheck size={13} /> Lazım
             </span>
+          </div>
+        </article>
+
+        <article className="lz-hv2-feat is-gallery">
+          <div className="lz-hv2-feat-copy">
+            <h2>Tasarım Galerisi</h2>
+            <p>Gerçek projelerden ilham al, kendi tarzını oluştur.</p>
+            <Link to="/tasarim-fikirleri" className="lz-hv2-feat-btn is-light">
+              <span>Galeriyi Keşfet</span>
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+          <div className="lz-hv2-gallery-stack" aria-hidden="true">
+            <img className="back" src={ideaPhoto(inspiringIdeas[1], 360)} alt="" loading="lazy" />
+            <img className="front" src={ideaPhoto(inspiringIdeas[2], 360)} alt="" loading="lazy" />
           </div>
         </article>
       </section>
 
-      {/* 4. İLHAM VEREN PROJELER */}
+      {/* 4. İLHAM VEREN TASARIMLAR */}
       <section className="lz-hv2-sec">
         <div className="lz-hv2-sec-head">
-          <div>
-            <h2>İlham Veren Projeler</h2>
-            <p>Gerçek yaşam alanlarından ilham al, kendi projen için fikirler keşfet.</p>
+          <div className="lz-hv2-sec-title-wrap">
+            <span className="lz-hv2-sec-bar" aria-hidden="true" />
+            <div>
+              <h2>İlham Veren Tasarımlar</h2>
+              <p>Yaşam alanına en uygun fikirleri keşfet.</p>
+            </div>
           </div>
           <Link to="/tasarim-fikirleri" className="lz-hv2-sec-link">
-            <span>Tüm Projeleri Gör</span>
+            <span>Tümünü Gör</span>
             <ArrowRight size={15} />
           </Link>
         </div>
@@ -311,11 +325,11 @@ export default function CustomerHomeView() {
         </div>
       </section>
 
-      {/* 6. ÇAKIŞMAYAN HIZLI İLETİŞİM & LAZIM AI ŞERİDİ (Normal akışta, asla fixed değil) */}
+      {/* 6. ÇAKIŞMAYAN HIZLI İLETİŞİM & Lazım AI ŞERİDİ (Normal akışta, asla fixed değil) */}
       <section className="lz-hv2-assist-bar" aria-label="Hızlı erişim">
         <div className="lz-hv2-assist-copy">
           <strong>Yardıma mı ihtiyacınız var?</strong>
-          <span>Uzmanlara mesaj gönderin veya LAZIM AI asistanından tasarım ve maliyet rehberliği alın.</span>
+          <span>Uzmanlara mesaj gönderin veya Lazım AI asistanından tasarım ve maliyet rehberliği alın.</span>
         </div>
         <div className="lz-hv2-assist-actions">
           <Link to="/mesajlar" className="lz-hv2-assist-btn">
@@ -324,7 +338,7 @@ export default function CustomerHomeView() {
           </Link>
           <Link to="/lazim-ai" className="lz-hv2-assist-btn is-ai">
             <Sparkles size={16} />
-            <span>LAZIM AI Asistan</span>
+            <span>Lazım AI Asistan</span>
           </Link>
         </div>
       </section>
