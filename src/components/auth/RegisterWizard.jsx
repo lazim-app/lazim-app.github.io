@@ -6,6 +6,7 @@ import {
   Building2, Refrigerator, LayoutGrid, X, Image as ImageIcon, FileText,
 } from 'lucide-react';
 import { ILLER } from '../../data/catalogData';
+import { isValidEmail, isValidUsername, normalizeUsername } from '../../services/authIdentifier';
 
 export const REG_ROLES = [
   {
@@ -167,6 +168,7 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
 
   // Ortak alanlar
   const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -242,7 +244,17 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
 
   const validateStep1 = () => {
     if (fullName.trim().length < 3) return 'Lütfen geçerli bir Ad Soyad girin.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Geçerli bir e-posta adresi girin.';
+    const cleanUser = normalizeUsername(username);
+    const cleanEmail = email.trim();
+    if (!cleanUser && !cleanEmail) {
+      return 'Lütfen bir Kullanıcı Adı veya E-posta adresi girin.';
+    }
+    if (cleanUser && !isValidUsername(cleanUser)) {
+      return 'Kullanıcı adı 3–24 karakter olmalı; yalnızca küçük harf, rakam, nokta, tire veya alt çizgi içerebilir.';
+    }
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      return 'Geçerli bir e-posta adresi girin.';
+    }
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 10) return 'Geçerli bir cep telefonu numarası girin (5XX XXX XX XX).';
     if (password.length < 6) return 'Şifre en az 6 karakter olmalıdır.';
@@ -328,6 +340,7 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
       const cleanPhone = `+90 ${phone.replace(/\D/g, '').slice(-10)}`;
       const res = await signUp({
         email: email.trim(),
+        username: normalizeUsername(username),
         password,
         full_name: fullName.trim(),
         role,
@@ -367,7 +380,17 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
             ? 'Hesabınız oluşturuldu. Diğer cihazlardan giriş yapabilmek için e-posta kutunuza gelen onay bağlantısına tıklamanız gerekir.'
             : roleMeta.doneDesc}
         </p>
-        <button type="button" className="lz-auth-submit" onClick={onDoneNavigate}>
+        <button
+          type="button"
+          className="lz-auth-submit"
+          onClick={() => {
+            if (typeof document !== 'undefined') {
+              try { document.activeElement?.blur?.(); } catch {}
+              document.body.classList.remove('lz-kb-open');
+            }
+            onDoneNavigate();
+          }}
+        >
           <span>Uygulamaya Git</span>
           <ArrowRight size={18} />
         </button>
@@ -508,11 +531,24 @@ export default function RegisterWizard({ signUp, busy, setBusy, setNotice, onDon
           </div>
 
           <div className="lz-auth-input-wrap">
+            <span className="lz-auth-input-ic" style={{ fontWeight: 800, fontSize: 15 }}>@</span>
+            <input
+              type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              className="lz-auth-input"
+              placeholder="Kullanıcı Adı (örn. furkan_35)"
+              value={username}
+              onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ''))}
+            />
+          </div>
+
+          <div className="lz-auth-input-wrap">
             <Mail size={17} className="lz-auth-input-ic" />
             <input
               type="email"
               className="lz-auth-input"
-              placeholder="E-posta Adresi"
+              placeholder="E-posta Adresi (Kullanıcı adı varsa opsiyonel)"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ILLER } from '../data/catalogData';
+import { isSyntheticEmail } from '../services/authIdentifier';
 
 const TABS = [
   { id: 'profile', label: 'Profil Bilgilerim', icon: User },
@@ -488,14 +489,14 @@ export default function ProfilePage({ initialTab = 'profile' }) {
               </div>
 
               <div className="lz-prof-field">
-                <label htmlFor="prof-email">E-posta *</label>
+                <label htmlFor="prof-email">{user?.username ? `E-posta / @${user.username}` : 'E-posta *'}</label>
                 <div className="lz-prof-input-wrap is-readonly">
                   <Mail size={16} className="lz-prof-input-ic" />
                   <input
                     id="prof-email"
-                    type="email"
+                    type="text"
                     readOnly
-                    value={user?.email || ''}
+                    value={isSyntheticEmail(user?.email) ? `@${user?.username || user?.email?.split('@')[0]}` : (user?.email || '')}
                     aria-readonly="true"
                   />
                 </div>

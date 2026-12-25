@@ -2,6 +2,13 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { supabase, isSupabaseConfigured, getSupabasePublicConfig, upsertUserProfile, checkSchemaHealth } from '../lib/supabase';
 import { listMyRoles, requestRoleApplication } from '../services/usersService';
 import { buildOAuthRedirectUrl, startOAuthSignIn } from '../services/oauthService';
+import {
+  buildSyntheticEmailForUsername,
+  isValidEmail,
+  isValidUsername,
+  normalizeUsername,
+  parseLoginIdentifier,
+} from '../services/authIdentifier';
 
 const AuthContext = createContext(null);
 const DEMO_USER_KEY = 'lazim_demo_user_v1';
@@ -82,6 +89,7 @@ export function AuthProvider({ children }) {
     const fallback = {
       id: authUser.id,
       email: authUser.email || '',
+      username: meta.username || '',
       full_name: meta.full_name || meta.name || authUser.email?.split('@')[0] || 'Kullanıcı',
       role: 'customer',
       phone: meta.phone || '',
@@ -147,7 +155,7 @@ export function AuthProvider({ children }) {
   }, [loadProfile]);
 
   const signUp = async ({
-    email,
+    email = '',
     password,
     full_name,
     username = '',
@@ -161,13 +169,38 @@ export function AuthProvider({ children }) {
     onboardingMeta = null,
   }) => {
     if (!supabase) return { error: { message: 'Supabase yapılandırılmamış (.env.local / Vercel Env).' } };
+
+    const cleanUsername = normalizeUsername(username);
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    if (!cleanEmail && !cleanUsername) {
+      return { error: { message: 'Kayıt olmak için en az bir Kullanıcı Adı veya E-posta adresi girmelisiniz.' } };
+    }
+    if (cleanUsername && !isValidUsername(cleanUsername)) {
+      return { error: { message: 'Kullanıcı adı 3–24 karakter olmalı; yalnızca küçük harf, rakam, nokta, tire veya alt çizgi içerebilir.' } };
+    }
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      return { error: { message: 'Geçerli bir e-posta adresi girin.' } };
+    }
+
+    if (cleanUsername) {
+      try {
+        const { data: available, error: availErr } = await supabase.rpc('is_username_available', { p_username: cleanUsername });
+        if (!availErr && available === false) {
+          return { error: { message: 'Bu kullanıcı adı zaten kullanılıyor. Lütfen başka bir kullanıcı adı seçin.' } };
+        }
+      } catch {}
+    }
+
+    const authEmail = cleanEmail || buildSyntheticEmailForUsername(cleanUsername);
+
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: authEmail,
       password,
       options: {
         data: {
           full_name: full_name.trim(),
-          username: username.trim(),
+          username: cleanUsername,
           phone: phone.trim(),
           role: 'customer',
           requested_role: role,
@@ -179,7 +212,7 @@ export function AuthProvider({ children }) {
         },
       },
     });
-    if (error) return { error };
+    if (error) return { error: formatAuthError(error) };
     let roleRequestNote = null;
     if (data?.user && data?.session) {
       await upsertUserProfile({
@@ -214,10 +247,10 @@ export function AuthProvider({ children }) {
       };
     }
     if (lower.includes('invalid login credentials')) {
-      return { ...error, message: 'E-posta adresi veya şifre hatalı.' };
+      return { ...error, message: 'Kullanıcı adı / e-posta veya şifre hatalı.' };
     }
     if (lower.includes('user already registered')) {
-      return { ...error, message: 'Bu e-posta adresiyle zaten bir hesap kayıtlı. Giriş Yap sekmesinden devam edebilirsiniz.' };
+      return { ...error, message: 'Bu e-posta veya kullanıcı adıyla zaten bir hesap kayıtlı. Giriş Yap sekmesinden devam edebilirsiniz.' };
     }
     if (lower.includes('rate limit') || lower.includes('too many requests')) {
       return { ...error, message: 'Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.' };
@@ -225,9 +258,28 @@ export function AuthProvider({ children }) {
     return error;
   };
 
-  const signIn = async ({ email, password }) => {
+  const signIn = async ({ identifier, email, password }) => {
     if (!supabase) return { error: { message: 'Supabase yapılandırılmamış.' } };
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const parsed = parseLoginIdentifier(identifier ?? email);
+    if (parsed.kind === 'empty') {
+      return { error: { message: 'Lütfen kullanıcı adınızı veya e-posta adresinizi girin.' } };
+    }
+
+    let resolvedEmail = parsed.value;
+    if (parsed.kind === 'username') {
+      let rpcEmail = '';
+      try {
+        const { data: found, error: rpcErr } = await supabase.rpc('resolve_login_email', {
+          p_identifier: parsed.value,
+        });
+        if (!rpcErr && typeof found === 'string' && found.includes('@')) {
+          rpcEmail = found.trim().toLowerCase();
+        }
+      } catch {}
+      resolvedEmail = rpcEmail || parsed.fallbackEmail;
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({ email: resolvedEmail, password });
     if (error) return { error: formatAuthError(error) };
     if (data?.user) await loadProfile(data.user);
     return { data };

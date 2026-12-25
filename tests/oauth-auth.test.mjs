@@ -235,7 +235,7 @@ test('login screen uses direct email/password auth and registration without Appl
   assert.doesNotMatch(accountSrc, /handleOAuthLogin/);
   assert.doesNotMatch(accountSrc, /lz-auth-socials/);
   assert.doesNotMatch(accountSrc, /Apple ile giriş|Google ile giriş/);
-  assert.match(accountSrc, /signIn\(\{\s*email:\s*loginEmail,\s*password:\s*loginPass\s*\}\)/);
+  assert.match(accountSrc, /signIn\(\{\s*identifier:\s*loginEmail,\s*email:\s*loginEmail,\s*password:\s*loginPass\s*\}\)/);
   assert.match(accountSrc, /<RegisterWizard/);
   assert.match(accountSrc, /Onay E-postasını Tekrar Gönder/);
 

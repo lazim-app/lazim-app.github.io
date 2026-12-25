@@ -176,7 +176,7 @@ function AppShell() {
       return false;
     };
     const onFocusIn = (e) => {
-      if (window.innerWidth > 960 || !isTextControl(e.target)) return;
+      if (window.innerWidth > 960 || !isTextControl(e.target) || isStandaloneAuth) return;
       document.body.classList.add('lz-kb-open');
       clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
@@ -201,9 +201,12 @@ function AppShell() {
       document.removeEventListener('focusout', onFocusOut);
       document.body.classList.remove('lz-kb-open');
     };
-  }, []);
+  }, [isStandaloneAuth]);
 
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => {
+    document.body.classList.remove('lz-kb-open');
+    window.scrollTo(0, 0);
+  }, [pathname, isLoggedInRealUser]);
 
   return (
     <>

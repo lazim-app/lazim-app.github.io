@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ShieldCheck, LogIn, UserPlus, KeyRound, LogOut, User, CheckCircle2, AlertTriangle,
   Lock, ChevronDown, ChevronRight, ArrowLeft, ArrowRight, Eye, EyeOff, Upload, FileCheck2,
@@ -256,17 +256,21 @@ export default function AccountPage({ defaultTab = 'login' }) {
     e.preventDefault();
     setNotice(null);
     setUnconfirmedEmail('');
+    if (typeof document !== 'undefined') {
+      try { document.activeElement?.blur?.(); } catch {}
+      document.body.classList.remove('lz-kb-open');
+    }
     setBusy(true);
     try {
-      const res = await signIn({ email: loginEmail, password: loginPass });
+      const res = await signIn({ identifier: loginEmail, email: loginEmail, password: loginPass });
       if (res?.error) {
-        if (res.error.code === 'email_not_confirmed') {
+        if (res.error.code === 'email_not_confirmed' && loginEmail.includes('@')) {
           setUnconfirmedEmail(loginEmail.trim());
         }
-        setNotice({ type: 'err', text: res.error.message || 'Giriş yapılamadı. E-posta ve şifrenizi kontrol edin.' });
+        setNotice({ type: 'err', text: res.error.message || 'Giriş yapılamadı. Kullanıcı adı / e-posta ve şifrenizi kontrol edin.' });
       } else {
-        setNotice({ type: 'ok', text: 'Giriş başarılı! Hesabınız yüklendi.' });
         setLoginPass('');
+        navigate('/', { replace: true });
       }
     } finally {
       setBusy(false);
@@ -520,7 +524,10 @@ export default function AccountPage({ defaultTab = 'login' }) {
 
   // --- AKTİF GERÇEK KULLANICI GÖRÜNÜMÜ ---
   if (isRealUser) {
-    return <ProfilePage initialTab="security" />;
+    if (location.pathname === '/hesap') {
+      return <ProfilePage initialTab="security" />;
+    }
+    return <Navigate to="/" replace />;
   }
 
   // --- YENİ BEYAZ & AÇIK LİLA LAZIM GİRİŞ / KAYIT EKRANI ---
@@ -627,13 +634,16 @@ export default function AccountPage({ defaultTab = 'login' }) {
             <div className="lz-auth-login-body">
               <form onSubmit={handleLogin} className="lz-auth-form">
                 <div className="lz-auth-input-wrap">
-                  <Mail size={18} className="lz-auth-input-ic" />
+                  <User size={18} className="lz-auth-input-ic" />
                   <input
                     ref={emailInputRef}
-                    type="email"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     required
                     className="lz-auth-input"
-                    placeholder="E-posta adresi"
+                    placeholder="Kullanıcı adı veya e-posta"
                     value={loginEmail}
                     onChange={e => setLoginEmail(e.target.value)}
                   />
