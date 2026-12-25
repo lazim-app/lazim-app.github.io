@@ -11752,3 +11752,21 @@ select.btn::picker-icon,
   font-size: 11px;
   color: #5E5E72;
 }
+
+/* Masaüstü üst bar hizalama: Logo solda, Arama ortada, Hesap + 🔔 en sağda */
+.lz-v-mainbar-in {
+  display: grid !important;
+  grid-template-columns: 204px minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 24px !important;
+}
+.lz-v-search {
+  width: 100% !important;
+  max-width: 720px !important;
+  margin: 0 auto !important;
+}
+.lz-top-utils {
+  margin-left: auto !important;
+  justify-self: end !important;
+  flex: none !important;
+}

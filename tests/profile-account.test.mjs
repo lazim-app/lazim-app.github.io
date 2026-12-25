@@ -102,4 +102,6 @@ test('Vitrin redesign removes utilbar, centers nav, adds visual megamenu, floati
   assert.match(notifSrc, /lz-notif-count/);
   assert.match(notifSrc, /🔔/);
   assert.ok(navSrc.indexOf('className="lz-v-user"') < navSrc.indexOf('className="lz-v-notif-wrap"'));
+  assert.match(css, /\.lz-v-mainbar-in\s*\{[^}]*grid-template-columns:\s*204px minmax\(0, 1fr\) auto !important;/);
+  assert.match(css, /\.lz-top-utils\s*\{[^}]*justify-self:\s*end !important;/);
 });
