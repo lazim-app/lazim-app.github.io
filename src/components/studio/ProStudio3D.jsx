@@ -11,7 +11,7 @@ import {
   Search, Plus, RotateCw, Copy, Trash2, Undo2, Camera, ShoppingCart,
   Sun, Sunrise, Sunset, Moon, Box, Grid, RefreshCw, FileCheck2, Power, DoorOpen,
   Lightbulb, Tv, Blinds, X, Palette, ChevronDown, ChevronRight,
-  Save, FolderOpen, ListChecks, Move3d, Sparkles, HelpCircle,
+  Save, FolderOpen, ListChecks, Move3d, Sparkles, HelpCircle, Columns2,
 } from 'lucide-react';
 import {
   STUDIO_CATEGORIES, MODEL_CATALOG, RAL_SWATCHES, WALL_FINISHES,
@@ -21,7 +21,7 @@ import {
   buildArchitecturalRoom, updateRoomCutaway, buildFurnitureMesh, applyItemInteractiveState,
   stepStudioAnimations, tryUpgradeWithRealGlb, applyPbrColorAndSurface, createArchitecturalEnvScene,
 } from './studioPbrEngine';
-import { RAL_CLASSIC_213, searchRalColors } from '../../data/ralPalette';
+import { RAL_CLASSIC_213, searchRalColors, computeHexLrv, isLuminousRal } from '../../data/ralPalette';
 import RalPaletteModal from './RalPaletteModal';
 import { addToCart } from '../../services/marketService';
 import { useAuth } from '../../context/AuthContext';
@@ -33,18 +33,18 @@ const nextId = () => `it-${Date.now()}-${uidSeq++}`;
 const LIGHT_MODES = {
   morning: {
     bg: '#DCE1E6',
-    exposure: 1.04,
-    envInt: 0.72,
+    exposure: 1.0,
+    envInt: 0.68,
     sunPos: [-7.4, 3.8, 2.8],
-    sunInt: 2.55,
+    sunInt: 2.35,
     sunCol: '#FFE7C2',
     hemiSky: '#F0F7FF',
     hemiGnd: '#CFC8BC',
-    hemiInt: 0.8,
+    hemiInt: 0.74,
     fillCol: '#DCEBFF',
-    fillInt: 0.42,
+    fillInt: 0.38,
     winCol: '#FFF3DC',
-    winInt: 2.8,
+    winInt: 2.45,
     bloomStrength: 0,
     bloomThreshold: 1.85,
     lampMult: 0.18,
@@ -52,18 +52,18 @@ const LIGHT_MODES = {
   },
   day: {
     bg: '#D7D1C6',
-    exposure: 1.08,
-    envInt: 0.82,
+    exposure: 1.02,
+    envInt: 0.74,
     sunPos: [-3.2, 9.2, 3.4],
-    sunInt: 2.85,
+    sunInt: 2.55,
     sunCol: '#FFFFFF',
     hemiSky: '#FFFFFF',
     hemiGnd: '#D5CDC0',
-    hemiInt: 0.88,
+    hemiInt: 0.78,
     fillCol: '#EDF4FF',
-    fillInt: 0.5,
+    fillInt: 0.44,
     winCol: '#F7FAFF',
-    winInt: 3.1,
+    winInt: 2.65,
     bloomStrength: 0,
     bloomThreshold: 1.85,
     lampMult: 0.12,
@@ -71,18 +71,18 @@ const LIGHT_MODES = {
   },
   sunset: {
     bg: '#BFA288',
-    exposure: 1.02,
-    envInt: 0.44,
+    exposure: 0.98,
+    envInt: 0.42,
     sunPos: [-9.2, 1.8, 0.8],
-    sunInt: 3.65,
+    sunInt: 3.35,
     sunCol: '#FF8C3B',
     hemiSky: '#FFBE7B',
     hemiGnd: '#4A3428',
-    hemiInt: 0.44,
+    hemiInt: 0.42,
     fillCol: '#FFAE66',
-    fillInt: 0.22,
+    fillInt: 0.2,
     winCol: '#FFAE63',
-    winInt: 3.2,
+    winInt: 2.85,
     bloomStrength: 0,
     bloomThreshold: 1.85,
     lampMult: 1.0,
@@ -128,6 +128,19 @@ const SURFACE_FINISHES = [
   { id: 'matte', label: 'Mat' },
   { id: 'satin', label: 'Saten' },
   { id: 'glossy', label: 'Parlak' },
+];
+
+const WALL_SHEENS = [
+  { id: 'matte', label: 'Tam Mat' },
+  { id: 'eggshell', label: 'İpek Mat' },
+  { id: 'satin', label: 'Saten' },
+  { id: 'gloss', label: 'Parlak' },
+];
+
+const FLOOR_SHEENS = [
+  { id: 'matte', label: 'Mat' },
+  { id: 'satin', label: 'İpek Saten' },
+  { id: 'epoxy', label: 'Parlak Epoksi' },
 ];
 
 const INSPECTOR_TABS = [
@@ -277,9 +290,11 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       wallHex: p.wallHex,
       wallLabel: p.wallLabel,
       wallFinish: p.wallFinish,
+      wallSheen: 'eggshell',
       floorFinish: p.floorFinish,
       floorHex: '',
       floorColorLabel: 'Doğal Doku',
+      floorSheen: 'satin',
       ceilingType: p.ceilingType,
       ceilingHex: '#F7F5F0',
       ceilingLabel: 'RAL 9010 · Saf Beyaz',
@@ -300,6 +315,16 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
   const surfacePulseRef = useRef({ surface: null, until: 0 });
   const [ralSearch, setRalSearch] = useState('');
   const [ralModalTarget, setRalModalTarget] = useState(null); // null | 'wall' | 'floor' | 'ceiling' | 'item' | 'curtain'
+  const [prevWall, setPrevWall] = useState(() => {
+    const p = ROOM_PRESETS[startPreset];
+    return { hex: p.wallHex, label: p.wallLabel };
+  });
+  const [prevFloor, setPrevFloor] = useState(() => {
+    const p = ROOM_PRESETS[startPreset];
+    const ff = FLOOR_FINISHES.find((f) => f.id === p.floorFinish);
+    return { hex: ff?.color || '#C8A272', label: `${ff?.label || 'Parke'} (Doğal)` };
+  });
+  const [compareTarget, setCompareTarget] = useState(null); // null | 'wall' | 'floor'
   const [viewMode, setViewMode] = useState('3d');
   const [lightMode, setLightMode] = useState('day');
   const [sceneReadyTick, setSceneReadyTick] = useState(0);
@@ -437,11 +462,39 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     if (id) setRightTab('item');
   }, []);
 
+  const applyWallColor = useCallback((hex, label) => {
+    if (!hex) return;
+    const norm = String(hex).toUpperCase();
+    setRoomCfg((prev) => {
+      if (String(prev.wallHex || '').toUpperCase() !== norm) {
+        setPrevWall({ hex: prev.wallHex, label: prev.wallLabel });
+      }
+      return { ...prev, wallHex: norm, wallLabel: label };
+    });
+  }, []);
+
+  const applyFloorColor = useCallback((hex, label) => {
+    setRoomCfg((prev) => {
+      const ff = FLOOR_FINISHES.find((f) => f.id === prev.floorFinish);
+      const curHex = prev.floorHex || ff?.color || '#C8A272';
+      const curLbl = prev.floorHex ? prev.floorColorLabel : `${ff?.label || 'Zemin'} (Doğal)`;
+      const norm = hex ? String(hex).toUpperCase() : '';
+      if (String(curHex).toUpperCase() !== (norm || String(ff?.color || '').toUpperCase())) {
+        setPrevFloor({ hex: curHex, label: curLbl });
+      }
+      return { ...prev, floorHex: norm, floorColorLabel: label || 'Doğal Doku' };
+    });
+  }, []);
+
   const applyPreset = (name) => {
     const p = ROOM_PRESETS[name];
     if (!p) return;
     pushHistory(itemsRef.current);
     setRoomName(name);
+    setCompareTarget(null);
+    setPrevWall({ hex: p.wallHex, label: p.wallLabel });
+    const ff = FLOOR_FINISHES.find((f) => f.id === p.floorFinish);
+    setPrevFloor({ hex: ff?.color || '#C8A272', label: `${ff?.label || 'Zemin'} (Doğal)` });
     setRoomCfg({
       width: p.width,
       depth: p.depth,
@@ -449,9 +502,11 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       wallHex: p.wallHex,
       wallLabel: p.wallLabel,
       wallFinish: p.wallFinish,
+      wallSheen: 'eggshell',
       floorFinish: p.floorFinish,
       floorHex: '',
       floorColorLabel: 'Doğal Doku',
+      floorSheen: 'satin',
       ceilingType: p.ceilingType,
       ceilingHex: '#F7F5F0',
       ceilingLabel: 'RAL 9010 · Saf Beyaz',
@@ -570,7 +625,8 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileInit ? 1.35 : 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.AgXToneMapping;
+    // Khronos PBR Neutral Tone Mapping: doygun/fosforlu RAL pigmentlerini (ör. RAL 6038) AgX gibi beyaza soldurmaz
+    renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = LIGHT_MODES.day.exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = '';
@@ -1026,12 +1082,22 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     };
   }, [pushHistory, selectTarget, bumpRender]);
 
-  // Rebuild architectural room shell whenever roomCfg, archState, lightMode or showGrid changes
+  // Rebuild architectural room shell whenever roomCfg, archState, lightMode, showGrid or compareTarget changes
   useEffect(() => {
     const rg = roomGroupRef.current;
     if (!rg) return;
     while (rg.children.length) rg.remove(rg.children[0]);
-    rg.add(buildArchitecturalRoom({ ...roomCfg, archState, lightMode, showGrid }));
+    rg.add(buildArchitecturalRoom({
+      ...roomCfg,
+      prevWallHex: prevWall.hex,
+      prevWallLabel: prevWall.label,
+      prevFloorHex: prevFloor.hex,
+      prevFloorLabel: prevFloor.label,
+      compareTarget,
+      archState,
+      lightMode,
+      showGrid,
+    }));
     if (windowLightRef.current) {
       const wl = windowLightRef.current;
       wl.width = Math.min(2.0, roomCfg.depth * 0.48);
@@ -1055,7 +1121,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     syncWallHandles(wallHandlesGroupRef.current, roomCfg);
     if (cameraRef.current) updateRoomCutaway(rg, cameraRef.current, viewModeRef.current === '2d');
     bumpRender(1500);
-  }, [roomCfg, archState, lightMode, showGrid, bumpRender]);
+  }, [roomCfg, prevWall.hex, prevWall.label, prevFloor.hex, prevFloor.label, compareTarget, archState, lightMode, showGrid, bumpRender]);
 
   // Keep furniture clamped inside walls when room dimensions shrink
   useEffect(() => {
@@ -1313,6 +1379,14 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     try {
       const wasRing = ringRef.current?.visible;
       const wasHandles = wallHandlesGroupRef.current?.visible;
+      const compareMats = [];
+      roomGroupRef.current?.traverse((ch) => {
+        const u = ch.material?.userData?.trueRalUniforms;
+        if (u && u.uCompareActive?.value > 0.5) {
+          compareMats.push(u);
+          u.uCompareActive.value = 0.0;
+        }
+      });
       if (ringRef.current) ringRef.current.visible = false;
       if (wallHandlesGroupRef.current) wallHandlesGroupRef.current.visible = false;
       if (highQualityRef.current && composerRef.current && lightModeRef.current === 'night') {
@@ -1321,6 +1395,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
         r.render(s, c);
       }
       const dataUrl = r.domElement.toDataURL('image/jpeg', 0.65);
+      compareMats.forEach((u) => { u.uCompareActive.value = 1.0; });
       if (ringRef.current && wasRing) ringRef.current.visible = true;
       if (wallHandlesGroupRef.current && wasHandles !== false) wallHandlesGroupRef.current.visible = true;
       return dataUrl;
@@ -1423,7 +1498,22 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       wallM2: +((roomCfg.width + roomCfg.depth) * 2 * roomCfg.height * 0.85).toFixed(1),
       dimensions: { w: Math.round(roomCfg.width * 100), d: Math.round(roomCfg.depth * 100), h: Math.round(roomCfg.height * 100) },
       ralPrimary: roomCfg.wallLabel,
-      ralColors: [{ role: 'Duvar Boyası', label: roomCfg.wallLabel, hex: roomCfg.wallHex }],
+      ralColors: [
+        {
+          role: 'Duvar Boyası',
+          label: roomCfg.wallLabel,
+          hex: roomCfg.wallHex,
+          sheen: WALL_SHEENS.find((s) => s.id === (roomCfg.wallSheen || 'eggshell'))?.label || 'İpek Mat',
+          lrv: computeHexLrv(roomCfg.wallHex),
+        },
+        ...(roomCfg.floorHex ? [{
+          role: 'Zemin RAL / Epoksi',
+          label: roomCfg.floorColorLabel,
+          hex: roomCfg.floorHex,
+          sheen: FLOOR_SHEENS.find((s) => s.id === (roomCfg.floorSheen || 'satin'))?.label || 'İpek Saten',
+          lrv: computeHexLrv(roomCfg.floorHex),
+        }] : []),
+      ],
     };
     try { sessionStorage.setItem('lazim_pending_tech_sheet', JSON.stringify(sheet)); } catch {
       const { previewImage: _p, render3dImage: _r, ...light } = sheet;
@@ -1641,7 +1731,23 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
               <span className="lz-pro3d-handle-ring" />
             </div>
           ))}
-          {selectedSurface && !wallResizing && (
+          {compareTarget && !wallResizing && guideStep < 0 && (
+            <div className="lz-pro3d-compare-hud" role="status" aria-label="3B Önce ve Sonra RAL Kıyaslama">
+              <span className="lz-pro3d-compare-side">
+                <i style={{ background: compareTarget === 'wall' ? prevWall.hex : prevFloor.hex }} />
+                <span>Sol (Önceki): <strong>{compareTarget === 'wall' ? prevWall.label : prevFloor.label}</strong></span>
+              </span>
+              <span className="lz-pro3d-compare-sep">|</span>
+              <span className="lz-pro3d-compare-side">
+                <i style={{ background: compareTarget === 'wall' ? roomCfg.wallHex : (roomCfg.floorHex || '#C8A272') }} />
+                <span>Sağ (Seçilen): <strong>{compareTarget === 'wall' ? roomCfg.wallLabel : roomCfg.floorColorLabel}</strong></span>
+              </span>
+              <button type="button" onClick={() => setCompareTarget(null)} className="lz-pro3d-compare-close">
+                Kapat
+              </button>
+            </div>
+          )}
+          {selectedSurface && !wallResizing && !compareTarget && (
             <div className="lz-pro3d-surface-badge" role="status">
               <span className="lz-pro3d-surface-dot" />
               {selectedSurface === 'wall' && 'Duvar seçildi — Sağdan RAL boya veya kaplama uygula'}
@@ -1803,7 +1909,7 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
                   <input
                     type="color"
                     value={roomCfg.wallHex}
-                    onChange={(e) => setRoomCfg(c => ({ ...c, wallHex: e.target.value, wallLabel: `Özel (${e.target.value.toUpperCase()})` }))}
+                    onChange={(e) => applyWallColor(e.target.value, `Özel (${e.target.value.toUpperCase()})`)}
                     style={{ width: 20, height: 20, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
                   />
                 </label>
@@ -1827,13 +1933,39 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
                     title={`${sw.code} · ${sw.name}`}
                     className={roomCfg.wallHex === sw.hex ? 'on' : ''}
                     style={{ background: sw.hex }}
-                    onClick={() => setRoomCfg(c => ({ ...c, wallHex: sw.hex, wallLabel: `${sw.code} · ${sw.name}` }))}
+                    onClick={() => applyWallColor(sw.hex, `${sw.code} · ${sw.name}`)}
                   />
                 ))}
               </div>
               <div className="lz-pro3d-coord" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <i style={{ width: 16, height: 16, borderRadius: 5, background: roomCfg.wallHex, border: '1px solid rgba(0,0,0,.2)', display: 'inline-block', flex: 'none' }} />
                 <strong style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomCfg.wallLabel}</strong>
+              </div>
+
+              {/* Gerçek RAL Kartela Referansı (Işıksız %100 Saf Boya) vs Önceki Renk & 3B Kıyaslama */}
+              <div className="lz-ral-truth-card">
+                <div className="lz-ral-truth-swatches" title="Sol: Önceki Renk · Sağ: %100 Saf RAL Kartela Referansı">
+                  <div className="lz-ral-truth-pane" style={{ background: prevWall.hex }}>
+                    <span>Önceki</span>
+                  </div>
+                  <div className="lz-ral-truth-pane" style={{ background: roomCfg.wallHex }}>
+                    <span>Saf Kartela</span>
+                  </div>
+                </div>
+                <div className="lz-ral-truth-meta">
+                  <span className="lz-ral-lrv-pill">LRV %{computeHexLrv(roomCfg.wallHex)}</span>
+                  {isLuminousRal(roomCfg.wallHex, roomCfg.wallLabel) && (
+                    <span className="lz-ral-fluor-pill">Fosforlu Pigment</span>
+                  )}
+                  <button
+                    type="button"
+                    className={`lz-ral-split-btn ${compareTarget === 'wall' ? 'on' : ''}`}
+                    onClick={() => setCompareTarget((t) => (t === 'wall' ? null : 'wall'))}
+                    title="3B duvarı ortadan ikiye bölerek önceki renk ile yeni RAL rengini aynı ışıkta kıyasla"
+                  >
+                    <Columns2 size={12} /> {compareTarget === 'wall' ? 'Kıyaslama Açık' : 'Önce / Sonra Kıyasla'}
+                  </button>
+                </div>
               </div>
 
               <button
@@ -1843,6 +1975,22 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
               >
                 <Palette size={14} /> RAL Kartelası ({RAL_CLASSIC_213.length})
               </button>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label>Boya Parlaklığı (Yüzey Yansıması)</label>
+              <div className="lz-pro3d-chips">
+                {WALL_SHEENS.map((ws) => (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    className={(roomCfg.wallSheen || 'eggshell') === ws.id ? 'on' : ''}
+                    onClick={() => setRoomCfg((c) => ({ ...c, wallSheen: ws.id }))}
+                  >
+                    {ws.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="lz-pro3d-sec">
@@ -1880,21 +2028,63 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
 
             <div className="lz-pro3d-sec">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span>Zemin Renk Tonu / Epoksi</span>
-                {roomCfg.floorHex && (
-                  <button
-                    type="button"
-                    onClick={() => setRoomCfg(c => ({ ...c, floorHex: '', floorColorLabel: 'Doğal Doku' }))}
-                    style={{ border: 'none', background: 'none', color: '#8D673D', fontSize: 11, fontWeight: 700, cursor: 'pointer', textTransform: 'none' }}
-                  >
-                    Doğala Dön
-                  </button>
-                )}
+                <span>Zemin Renk Tonu / RAL Epoksi</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  {roomCfg.floorHex && (
+                    <button
+                      type="button"
+                      onClick={() => { applyFloorColor('', 'Doğal Doku'); if (compareTarget === 'floor') setCompareTarget(null); }}
+                      style={{ border: 'none', background: 'none', color: '#6D28D9', fontSize: 11, fontWeight: 700, cursor: 'pointer', textTransform: 'none' }}
+                    >
+                      Doğala Dön
+                    </button>
+                  )}
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer', color: '#4C1D95', textTransform: 'none', letterSpacing: 0 }}>
+                    <Palette size={12} /> Özel
+                    <input
+                      type="color"
+                      value={roomCfg.floorHex || '#C8A272'}
+                      onChange={(e) => applyFloorColor(e.target.value, `Özel (${e.target.value.toUpperCase()})`)}
+                      style={{ width: 18, height: 18, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
+                    />
+                  </label>
+                </span>
               </label>
               <div className="lz-pro3d-coord" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <i style={{ width: 16, height: 16, borderRadius: 5, background: roomCfg.floorHex || '#C69E6B', border: '1px solid rgba(0,0,0,.2)', display: 'inline-block', flex: 'none' }} />
+                <i style={{ width: 16, height: 16, borderRadius: 5, background: roomCfg.floorHex || (FLOOR_FINISHES.find(f => f.id === roomCfg.floorFinish)?.color || '#C69E6B'), border: '1px solid rgba(0,0,0,.2)', display: 'inline-block', flex: 'none' }} />
                 <strong style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomCfg.floorColorLabel || 'Doğal Doku'}</strong>
               </div>
+
+              <div className="lz-ral-truth-card">
+                <div className="lz-ral-truth-swatches" title="Sol: Önceki Zemin · Sağ: Seçilen Saf Zemin / RAL Referansı">
+                  <div className="lz-ral-truth-pane" style={{ background: prevFloor.hex }}>
+                    <span>Önceki</span>
+                  </div>
+                  <div
+                    className="lz-ral-truth-pane"
+                    style={{ background: roomCfg.floorHex || (FLOOR_FINISHES.find(f => f.id === roomCfg.floorFinish)?.color || '#C8A272') }}
+                  >
+                    <span>{roomCfg.floorHex ? 'Saf Kartela' : 'Doğal Ton'}</span>
+                  </div>
+                </div>
+                <div className="lz-ral-truth-meta">
+                  <span className="lz-ral-lrv-pill">
+                    LRV %{computeHexLrv(roomCfg.floorHex || (FLOOR_FINISHES.find(f => f.id === roomCfg.floorFinish)?.color || '#C8A272'))}
+                  </span>
+                  {roomCfg.floorHex && isLuminousRal(roomCfg.floorHex, roomCfg.floorColorLabel) && (
+                    <span className="lz-ral-fluor-pill">Fosforlu Pigment</span>
+                  )}
+                  <button
+                    type="button"
+                    className={`lz-ral-split-btn ${compareTarget === 'floor' ? 'on' : ''}`}
+                    onClick={() => setCompareTarget((t) => (t === 'floor' ? null : 'floor'))}
+                    title="3B zemini ortadan ikiye bölerek önceki zemin ile yeni RAL rengini kıyasla"
+                  >
+                    <Columns2 size={12} /> {compareTarget === 'floor' ? 'Kıyaslama Açık' : 'Önce / Sonra Kıyasla'}
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="button"
                 className="lz-pro3d-ral-open-btn"
@@ -1902,6 +2092,22 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
               >
                 <Palette size={14} /> RAL Kartelası ({RAL_CLASSIC_213.length})
               </button>
+            </div>
+
+            <div className="lz-pro3d-sec">
+              <label>Zemin Yüzey Parlaklığı</label>
+              <div className="lz-pro3d-chips">
+                {FLOOR_SHEENS.map((fs) => (
+                  <button
+                    key={fs.id}
+                    type="button"
+                    className={(roomCfg.floorSheen || 'satin') === fs.id ? 'on' : ''}
+                    onClick={() => setRoomCfg((c) => ({ ...c, floorSheen: fs.id }))}
+                  >
+                    {fs.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -2356,19 +2562,25 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
         onClose={() => setRalModalTarget(null)}
         activeHex={
           ralModalTarget === 'ceiling' ? roomCfg.ceilingHex
-            : ralModalTarget === 'floor' ? (roomCfg.floorHex || '#C69E6B')
+            : ralModalTarget === 'floor' ? (roomCfg.floorHex || (FLOOR_FINISHES.find(f => f.id === roomCfg.floorFinish)?.color || '#C69E6B'))
               : ralModalTarget === 'curtain' ? archState.curtainHex
                 : ralModalTarget === 'item' ? (selectedItem?.color || '#D6CFC4')
                   : roomCfg.wallHex
         }
+        activeLabel={
+          ralModalTarget === 'ceiling' ? roomCfg.ceilingLabel
+            : ralModalTarget === 'floor' ? roomCfg.floorColorLabel
+              : ralModalTarget === 'wall' ? roomCfg.wallLabel
+                : ''
+        }
         onSelect={(c) => {
           const lbl = c.label || `${c.ral || ''} · ${c.name}`;
           if (ralModalTarget === 'wall') {
-            setRoomCfg((prev) => ({ ...prev, wallHex: c.hex, wallLabel: lbl }));
+            applyWallColor(c.hex, lbl);
           } else if (ralModalTarget === 'ceiling') {
             setRoomCfg((prev) => ({ ...prev, ceilingHex: c.hex, ceilingLabel: lbl }));
           } else if (ralModalTarget === 'floor') {
-            setRoomCfg((prev) => ({ ...prev, floorHex: c.hex, floorColorLabel: lbl }));
+            applyFloorColor(c.hex, lbl);
           } else if (ralModalTarget === 'curtain') {
             setArchState((prev) => ({ ...prev, curtainHex: c.hex }));
           } else if (ralModalTarget === 'item') {

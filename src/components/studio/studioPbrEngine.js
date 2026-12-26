@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { REAL_GLB_MODELS } from './studioCatalog';
 import { buildExtraFurnitureModel } from './studioExtraBuilders';
+import { computePigmentChroma, isLuminousRal } from '../../data/ralPalette';
 
 const TEX_CACHE = new Map();
 const GLB_CACHE = new Map();
@@ -226,6 +227,131 @@ function finalizeTex(canvas, repeatX = 1, repeatY = 1, isColor = true) {
   return t;
 }
 
+// Zeminde RAL rengi seçildiğinde ahşap/mermer/seramik damarlarını koruyup kahverengi çamurlaşmayı önleyen nötr gri doku üretici
+function createNeutralGrainCanvas(srcCanvas, targetAvg = 236) {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const [nc, nCtx] = makeCanvas(w, h);
+  nCtx.drawImage(srcCanvas, 0, 0);
+  const img = nCtx.getImageData(0, 0, w, h);
+  const d = img.data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  }
+  const avg = Math.max(28, sum / (d.length / 4));
+  const gain = targetAvg / avg;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const centered = targetAvg + (lum * gain - targetAvg) * 0.78;
+    const v = Math.max(145, Math.min(255, Math.round(centered)));
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
+  }
+  nCtx.putImageData(img, 0, 0);
+  return nc;
+}
+
+function getTrueRalPigmentMetrics(hex = '#EFECE3', label = '') {
+  const validHex = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? hex : '#EFECE3';
+  const chroma = computePigmentChroma(validHex);
+  const luminous = isLuminousRal(validHex, label);
+  // Nötr beyaz/krem/gri/siyah tonlarda (chroma <= 0.09) sıfır müdahale; doygun RAL kodlarında kroma koruma
+  const chromaBoost = chroma <= 0.09 ? 0.0 : Math.min(0.44, (chroma - 0.09) * 0.5 + (luminous ? 0.14 : 0.0));
+  const fluorescence = luminous ? 0.28 : 0.0;
+  return { validHex, chromaBoost, fluorescence };
+}
+
+// Özel GLSL True-RAL Pigment & 3B Önce/Sonra Bölünmüş Kıyaslama Shader'ı
+export function applyTrueRalPigmentShader(mat, {
+  hex = '#EFECE3',
+  label = '',
+  prevHex = '',
+  prevLabel = '',
+  compareActive = false,
+  kind = 'wall',
+} = {}) {
+  const cur = getTrueRalPigmentMetrics(hex, label);
+  const prv = getTrueRalPigmentMetrics(prevHex || cur.validHex, prevLabel);
+  const uniforms = {
+    uPigmentColor: { value: new THREE.Color(cur.validHex) },
+    uPrevColor: { value: new THREE.Color(prv.validHex) },
+    uCompareActive: { value: compareActive ? 1.0 : 0.0 },
+    uChromaBoost: { value: cur.chromaBoost },
+    uPrevChromaBoost: { value: prv.chromaBoost },
+    uFluorescence: { value: cur.fluorescence },
+    uPrevFluorescence: { value: prv.fluorescence },
+  };
+  mat.userData.trueRalUniforms = uniforms;
+  mat.customProgramCacheKey = () => `lazim-true-ral-v1-${kind}`;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vLazimWorldPos;'
+      )
+      .replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvLazimWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;'
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vLazimWorldPos;
+uniform vec3 uPigmentColor;
+uniform vec3 uPrevColor;
+uniform float uCompareActive;
+uniform float uChromaBoost;
+uniform float uPrevChromaBoost;
+uniform float uFluorescence;
+uniform float uPrevFluorescence;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+float lzActiveChroma = uChromaBoost;
+float lzActiveFluor = uFluorescence;
+vec3 lzActiveBase = uPigmentColor;
+if ( uCompareActive > 0.5 && vLazimWorldPos.x < -0.014 ) {
+  float baseLum = max( 0.025, dot( uPigmentColor, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+  float curLum = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float grainRatio = clamp( curLum / baseLum, 0.52, 1.16 );
+  diffuseColor.rgb = clamp( uPrevColor * grainRatio, 0.0, 1.0 );
+  lzActiveChroma = uPrevChromaBoost;
+  lzActiveFluor = uPrevFluorescence;
+  lzActiveBase = uPrevColor;
+}`
+      )
+      .replace(
+        'vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;',
+        `vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+if ( lzActiveChroma > 0.001 ) {
+  vec3 softDiff = totalDiffuse / ( 1.0 + max( vec3( 0.0 ), totalDiffuse - vec3( 0.68 ) ) * ( 0.48 * lzActiveChroma ) );
+  float softLum = dot( softDiff, vec3( 0.2126, 0.7152, 0.0722 ) );
+  vec3 chromaVec = softDiff - vec3( softLum );
+  totalDiffuse = max( vec3( 0.0 ), vec3( softLum ) + chromaVec * ( 1.0 + lzActiveChroma ) );
+}
+if ( lzActiveFluor > 0.001 ) {
+  float dayEnergy = clamp( dot( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3( 0.3333 ) ) * 0.9 + 0.16, 0.10, 1.15 );
+  totalEmissiveRadiance += lzActiveBase * ( lzActiveFluor * dayEnergy );
+}`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `if ( uCompareActive > 0.5 && abs( vLazimWorldPos.x ) <= 0.015 ) {
+  float lineMask = smoothstep( 0.015, 0.004, abs( vLazimWorldPos.x ) );
+  outgoingLight = mix( outgoingLight, vec3( 0.96, 0.93, 1.0 ), lineMask * 0.92 );
+}
+#include <opaque_fragment>`
+      );
+  };
+  return mat;
+}
+
 function getTvOnTexture() {
   if (TEX_CACHE.has('tv:on')) return TEX_CACHE.get('tv:on');
   const [c, ctx] = makeCanvas(512, 288);
@@ -251,199 +377,257 @@ function getTvOnTexture() {
   return tex;
 }
 
-export function getFloorMaterial(finishId, roomW = 5.6, roomD = 4.5, floorHex = '') {
-  const key = `floor:${finishId}:${Math.round(roomW)}x${Math.round(roomD)}:${floorHex || 'def'}`;
-  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+export function getFloorMaterial(finishId, roomW = 5.6, roomD = 4.5, floorHex = '', opts = {}) {
+  const mapCacheKey = `floor-maps:${finishId}:${Math.round(roomW)}x${Math.round(roomD)}`;
+  let maps = TEX_CACHE.get(mapCacheKey);
 
-  const [c, ctx] = makeCanvas(512, 512);
-  let roughness = 0.42;
-  let metalness = 0.04;
-  const repX = Math.max(1, roomW / 1.8);
-  const repY = Math.max(1, roomD / 1.8);
+  if (!maps) {
+    const [c, ctx] = makeCanvas(512, 512);
+    let roughness = 0.42;
+    let metalness = 0.04;
+    let naturalHex = '#C8A272';
+    const repX = Math.max(1, roomW / 1.8);
+    const repY = Math.max(1, roomD / 1.8);
 
-  if (finishId === 'oak_herringbone' || finishId === 'walnut' || finishId === 'natural_oak' || finishId === 'white_ash') {
-    const isWalnut = finishId === 'walnut';
-    const isAsh = finishId === 'white_ash';
-    const isNat = finishId === 'natural_oak';
-    ctx.fillStyle = isWalnut ? '#6E4B32' : isAsh ? '#E3DACB' : isNat ? '#D4B384' : '#C8A272';
-    ctx.fillRect(0, 0, 512, 512);
-    const tones = isWalnut
-      ? ['#6A472E', '#7A5438', '#5E3E27', '#845D40', '#734E33']
-      : isAsh
-        ? ['#E7DFD2', '#DDD3C2', '#ECE5DA', '#D6CCB9', '#E2D9C9']
-        : isNat
-          ? ['#D7B88B', '#CBA778', '#DEC096', '#C49E6E', '#D1B082']
-          : ['#CFA97A', '#C39B6A', '#D6B489', '#BC9362', '#C9A273'];
-    const pw = isNat ? 96 : 64;
-    const ph = isNat ? 20 : 16;
-    for (let y = 0; y < 512; y += ph) {
-      const off = ((y / ph) % 2) * (pw / 2);
-      for (let x = -pw; x < 512 + pw; x += pw) {
-        ctx.fillStyle = tones[Math.abs((x * 13 + y * 7) | 0) % tones.length];
-        ctx.fillRect(x + off, y, pw - 1.5, ph - 1.2);
-        ctx.fillStyle = isAsh ? 'rgba(90,78,62,0.05)' : 'rgba(40,22,10,0.06)';
-        ctx.fillRect(x + off, y + 4, pw - 2, 1.5);
-        ctx.fillRect(x + off, y + 10, pw - 2, 1);
-      }
-    }
-    roughness = isWalnut ? 0.36 : isAsh ? 0.5 : 0.44;
-  } else if (finishId === 'marble' || finishId === 'dark_marble') {
-    const isDark = finishId === 'dark_marble';
-    ctx.fillStyle = isDark ? '#24272D' : '#F2F0EB';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 18; i++) {
-      ctx.strokeStyle = isDark
-        ? (i % 3 === 0 ? 'rgba(213,176,129,0.26)' : 'rgba(235,235,240,0.2)')
-        : (i % 3 === 0 ? 'rgba(181,152,115,0.16)' : 'rgba(120,124,132,0.15)');
-      ctx.lineWidth = 1 + (i % 3) * 1.4;
-      ctx.beginPath();
-      let x = (i * 47) % 512;
-      let y = 0;
-      ctx.moveTo(x, y);
-      for (let s = 0; s < 8; s++) {
-        x += ((s * 31 + i * 17) % 90) - 42;
-        y += 68;
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(180,175,168,0.35)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(1, 1, 254, 254);
-    ctx.strokeRect(257, 1, 254, 254);
-    ctx.strokeRect(1, 257, 254, 254);
-    ctx.strokeRect(257, 257, 254, 254);
-    roughness = 0.16;
-    metalness = 0.08;
-  } else if (finishId === 'travertine') {
-    ctx.fillStyle = '#DBD0BE';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 6) {
-      ctx.fillStyle = y % 12 === 0 ? 'rgba(140,118,90,0.08)' : 'rgba(255,250,242,0.12)';
-      ctx.fillRect(0, y, 512, 3);
-    }
-    ctx.strokeStyle = 'rgba(120,108,92,0.24)';
-    ctx.lineWidth = 2;
-    for (let x = 0; x <= 512; x += 256) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
-    for (let y = 0; y <= 512; y += 128) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); }
-    roughness = 0.48;
-  } else if (finishId === 'terrazzo') {
-    ctx.fillStyle = '#E4DDD2';
-    ctx.fillRect(0, 0, 512, 512);
-    const chips = ['#B5854E', '#7A7E8C', '#C68B73', '#495057', '#FAF8F5', '#89A083'];
-    for (let i = 0; i < 420; i++) {
-      ctx.fillStyle = chips[i % chips.length];
-      const cx = (i * 97) % 512;
-      const cy = (i * 151) % 512;
-      const r = 2 + (i % 6);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + r, cy + r * 0.4);
-      ctx.lineTo(cx + r * 0.3, cy + r * 1.2);
-      ctx.closePath();
-      ctx.fill();
-    }
-    roughness = 0.32;
-  } else if (finishId === 'hexagon_tile') {
-    ctx.fillStyle = '#D5D2CA';
-    ctx.fillRect(0, 0, 512, 512);
-    const r = 34;
-    const dx = r * 1.5;
-    const dy = r * Math.sqrt(3);
-    const palette = ['#DDDAD3', '#C8C5BC', '#E5E2DA', '#BDBAB0'];
-    let idx = 0;
-    for (let row = -1; row < 12; row++) {
-      for (let col = -1; col < 12; col++) {
-        const cx = col * dx;
-        const cy = row * dy + (col % 2 ? dy / 2 : 0);
-        ctx.beginPath();
-        for (let a = 0; a < 6; a++) {
-          const ang = (Math.PI / 3) * a;
-          const px = cx + (r - 1.5) * Math.cos(ang);
-          const py = cy + (r - 1.5) * Math.sin(ang);
-          if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    if (finishId === 'oak_herringbone' || finishId === 'walnut' || finishId === 'natural_oak' || finishId === 'white_ash') {
+      const isWalnut = finishId === 'walnut';
+      const isAsh = finishId === 'white_ash';
+      const isNat = finishId === 'natural_oak';
+      naturalHex = isWalnut ? '#6E4B32' : isAsh ? '#E3DACB' : isNat ? '#D4B384' : '#C8A272';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      const tones = isWalnut
+        ? ['#6A472E', '#7A5438', '#5E3E27', '#845D40', '#734E33']
+        : isAsh
+          ? ['#E7DFD2', '#DDD3C2', '#ECE5DA', '#D6CCB9', '#E2D9C9']
+          : isNat
+            ? ['#D7B88B', '#CBA778', '#DEC096', '#C49E6E', '#D1B082']
+            : ['#CFA97A', '#C39B6A', '#D6B489', '#BC9362', '#C9A273'];
+      const pw = isNat ? 96 : 64;
+      const ph = isNat ? 20 : 16;
+      for (let y = 0; y < 512; y += ph) {
+        const off = ((y / ph) % 2) * (pw / 2);
+        for (let x = -pw; x < 512 + pw; x += pw) {
+          ctx.fillStyle = tones[Math.abs((x * 13 + y * 7) | 0) % tones.length];
+          ctx.fillRect(x + off, y, pw - 1.5, ph - 1.2);
+          ctx.fillStyle = isAsh ? 'rgba(90,78,62,0.05)' : 'rgba(40,22,10,0.06)';
+          ctx.fillRect(x + off, y + 4, pw - 2, 1.5);
+          ctx.fillRect(x + off, y + 10, pw - 2, 1);
         }
-        ctx.closePath();
-        ctx.fillStyle = palette[(idx++ * 7) % palette.length];
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(70,72,78,0.28)';
-        ctx.lineWidth = 2;
+      }
+      roughness = isWalnut ? 0.36 : isAsh ? 0.5 : 0.44;
+    } else if (finishId === 'marble' || finishId === 'dark_marble') {
+      const isDark = finishId === 'dark_marble';
+      naturalHex = isDark ? '#24272D' : '#F2F0EB';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 18; i++) {
+        ctx.strokeStyle = isDark
+          ? (i % 3 === 0 ? 'rgba(213,176,129,0.26)' : 'rgba(235,235,240,0.2)')
+          : (i % 3 === 0 ? 'rgba(181,152,115,0.16)' : 'rgba(120,124,132,0.15)');
+        ctx.lineWidth = 1 + (i % 3) * 1.4;
+        ctx.beginPath();
+        let x = (i * 47) % 512;
+        let y = 0;
+        ctx.moveTo(x, y);
+        for (let s = 0; s < 8; s++) {
+          x += ((s * 31 + i * 17) % 90) - 42;
+          y += 68;
+          ctx.lineTo(x, y);
+        }
         ctx.stroke();
       }
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(180,175,168,0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, 254, 254);
+      ctx.strokeRect(257, 1, 254, 254);
+      ctx.strokeRect(1, 257, 254, 254);
+      ctx.strokeRect(257, 257, 254, 254);
+      roughness = 0.16;
+      metalness = 0.08;
+    } else if (finishId === 'travertine') {
+      naturalHex = '#DBD0BE';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y += 6) {
+        ctx.fillStyle = y % 12 === 0 ? 'rgba(140,118,90,0.08)' : 'rgba(255,250,242,0.12)';
+        ctx.fillRect(0, y, 512, 3);
+      }
+      ctx.strokeStyle = 'rgba(120,108,92,0.24)';
+      ctx.lineWidth = 2;
+      for (let x = 0; x <= 512; x += 256) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
+      for (let y = 0; y <= 512; y += 128) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); }
+      roughness = 0.48;
+    } else if (finishId === 'terrazzo') {
+      naturalHex = '#E4DDD2';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      const chips = ['#B5854E', '#7A7E8C', '#C68B73', '#495057', '#FAF8F5', '#89A083'];
+      for (let i = 0; i < 420; i++) {
+        ctx.fillStyle = chips[i % chips.length];
+        const cx = (i * 97) % 512;
+        const cy = (i * 151) % 512;
+        const r = 2 + (i % 6);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + r, cy + r * 0.4);
+        ctx.lineTo(cx + r * 0.3, cy + r * 1.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      roughness = 0.32;
+    } else if (finishId === 'hexagon_tile') {
+      naturalHex = '#D5D2CA';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      const r = 34;
+      const dx = r * 1.5;
+      const dy = r * Math.sqrt(3);
+      const palette = ['#DDDAD3', '#C8C5BC', '#E5E2DA', '#BDBAB0'];
+      let idx = 0;
+      for (let row = -1; row < 12; row++) {
+        for (let col = -1; col < 12; col++) {
+          const cx = col * dx;
+          const cy = row * dy + (col % 2 ? dy / 2 : 0);
+          ctx.beginPath();
+          for (let a = 0; a < 6; a++) {
+            const ang = (Math.PI / 3) * a;
+            const px = cx + (r - 1.5) * Math.cos(ang);
+            const py = cy + (r - 1.5) * Math.sin(ang);
+            if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = palette[(idx++ * 7) % palette.length];
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(70,72,78,0.28)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+      roughness = 0.3;
+    } else if (finishId === 'carpet_floor') {
+      naturalHex = '#CCC4B8';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(60,52,44,0.06)';
+        ctx.fillRect((i * 71) % 512, (i * 113) % 512, 4, 2);
+      }
+      roughness = 0.94;
+    } else if (finishId === 'ceramic') {
+      naturalHex = '#CFCAC2';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(85,82,78,0.28)';
+      ctx.lineWidth = 3;
+      for (let x = 0; x <= 512; x += 128) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(512, x); ctx.stroke();
+      }
+      roughness = 0.28;
+    } else {
+      naturalHex = '#979A9F';
+      ctx.fillStyle = naturalHex;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 600; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
+        ctx.fillRect((i * 83) % 512, (i * 137) % 512, 24, 18);
+      }
+      roughness = 0.52;
     }
-    roughness = 0.3;
-  } else if (finishId === 'carpet_floor') {
-    ctx.fillStyle = '#CCC4B8';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 1800; i++) {
-      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(60,52,44,0.06)';
-      ctx.fillRect((i * 71) % 512, (i * 113) % 512, 4, 2);
-    }
-    roughness = 0.94;
-  } else if (finishId === 'ceramic') {
-    ctx.fillStyle = '#CFCAC2';
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = 'rgba(85,82,78,0.28)';
-    ctx.lineWidth = 3;
-    for (let x = 0; x <= 512; x += 128) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(512, x); ctx.stroke();
-    }
-    roughness = 0.28;
-  } else {
-    ctx.fillStyle = '#979A9F';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 600; i++) {
-      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
-      ctx.fillRect((i * 83) % 512, (i * 137) % 512, 24, 18);
-    }
-    roughness = 0.52;
+
+    const isWood = finishId === 'oak_herringbone' || finishId === 'walnut' || finishId === 'natural_oak' || finishId === 'white_ash';
+    const isMarble = finishId === 'marble' || finishId === 'dark_marble';
+    const isCeramic = finishId === 'ceramic' || finishId === 'terrazzo' || finishId === 'hexagon_tile' || finishId === 'travertine';
+    const isCarpet = finishId === 'carpet_floor';
+    const normalStrength = isWood ? 0.65 : isMarble ? 0.25 : isCeramic ? 0.4 : isCarpet ? 0.75 : 0.9;
+
+    const map = finalizeTex(c, repX, repY, true);
+    const neutralCanvas = createNeutralGrainCanvas(c, 238);
+    const neutralMap = finalizeTex(neutralCanvas, repX, repY, true);
+    const normalMap = heightCanvasToNormalTex(c, normalStrength, repX, repY);
+    maps = { map, neutralMap, normalMap, roughness, metalness, naturalHex, isWood, isMarble, isCeramic, isCarpet };
+    TEX_CACHE.set(mapCacheKey, maps);
   }
 
-  const map = finalizeTex(c, repX, repY, true);
-  const isWood = finishId === 'oak_herringbone' || finishId === 'walnut' || finishId === 'natural_oak' || finishId === 'white_ash';
-  const isMarble = finishId === 'marble' || finishId === 'dark_marble';
-  const isCeramic = finishId === 'ceramic' || finishId === 'terrazzo' || finishId === 'hexagon_tile' || finishId === 'travertine';
-  const isCarpet = finishId === 'carpet_floor';
-  const normalStrength = isWood ? 0.65 : isMarble ? 0.25 : isCeramic ? 0.4 : isCarpet ? 0.75 : 0.9;
-  const normalMap = heightCanvasToNormalTex(c, normalStrength, repX, repY);
+  const hasCustomRal = Boolean(floorHex && /^#[0-9a-fA-F]{6}$/.test(floorHex));
+  const floorSheen = opts.floorSheen || 'satin';
 
+  let roughness = maps.roughness;
   let clearcoat = 0.06;
   let clearcoatRoughness = 0.65;
-  let envMapIntensity = 0.9;
-  if (isMarble) {
+  let envMapIntensity = 0.88;
+  let specularIntensity = 0.5;
+  if (maps.isMarble) {
     clearcoat = 0.42;
     clearcoatRoughness = 0.16;
-    envMapIntensity = 1.25;
-  } else if (isWood) {
-    clearcoat = 0.24;
-    clearcoatRoughness = 0.34;
-    envMapIntensity = 1.1;
-  } else if (isCeramic) {
-    clearcoat = 0.3;
-    clearcoatRoughness = 0.24;
     envMapIntensity = 1.15;
-  } else if (isCarpet) {
+    specularIntensity = 0.68;
+  } else if (maps.isWood) {
+    clearcoat = 0.22;
+    clearcoatRoughness = 0.36;
+    envMapIntensity = 0.92;
+    specularIntensity = 0.45;
+  } else if (maps.isCeramic) {
+    clearcoat = 0.28;
+    clearcoatRoughness = 0.24;
+    envMapIntensity = 1.0;
+    specularIntensity = 0.55;
+  } else if (maps.isCarpet) {
     clearcoat = 0.0;
     clearcoatRoughness = 1.0;
-    envMapIntensity = 0.65;
+    envMapIntensity = 0.42;
+    specularIntensity = 0.18;
+  }
+
+  if (hasCustomRal) {
+    if (floorSheen === 'matte') {
+      roughness = 0.82;
+      clearcoat = 0.04;
+      clearcoatRoughness = 0.72;
+      envMapIntensity = 0.42;
+      specularIntensity = 0.22;
+    } else if (floorSheen === 'epoxy') {
+      roughness = 0.16;
+      clearcoat = 0.62;
+      clearcoatRoughness = 0.1;
+      envMapIntensity = 1.05;
+      specularIntensity = 0.78;
+    } else {
+      // satin (varsayılan)
+      roughness = Math.min(roughness, 0.44);
+      clearcoat = 0.24;
+      clearcoatRoughness = 0.3;
+      envMapIntensity = 0.68;
+      specularIntensity = 0.38;
+    }
   }
 
   const matOpts = {
-    map,
-    normalMap,
-    normalScale: new THREE.Vector2(isWood ? 0.45 : isMarble ? 0.22 : 0.38, isWood ? 0.45 : isMarble ? 0.22 : 0.38),
+    map: hasCustomRal ? maps.neutralMap : maps.map,
+    normalMap: maps.normalMap,
+    normalScale: new THREE.Vector2(maps.isWood ? 0.45 : maps.isMarble ? 0.22 : 0.38, maps.isWood ? 0.45 : maps.isMarble ? 0.22 : 0.38),
     roughness,
-    metalness,
+    metalness: hasCustomRal ? 0.02 : maps.metalness,
     clearcoat,
     clearcoatRoughness,
     envMapIntensity,
+    specularIntensity,
   };
-  if (floorHex && /^#[0-9a-fA-F]{6}$/.test(floorHex)) {
+  if (hasCustomRal) {
     matOpts.color = new THREE.Color(floorHex);
   }
   const mat = new THREE.MeshPhysicalMaterial(matOpts);
-  TEX_CACHE.set(key, mat);
+  if (hasCustomRal || opts.compareFloor) {
+    applyTrueRalPigmentShader(mat, {
+      hex: hasCustomRal ? floorHex : maps.naturalHex,
+      label: opts.floorColorLabel || '',
+      prevHex: opts.prevFloorHex || maps.naturalHex,
+      prevLabel: opts.prevFloorLabel || 'Doğal Doku',
+      compareActive: Boolean(opts.compareFloor),
+      kind: 'floor',
+    });
+  }
   return mat;
 }
 
@@ -666,25 +850,54 @@ export function getBrassMaterial() {
   return mat;
 }
 
-export function getWallMaterial(hex = '#EFECE3', wallFinish = 'matte') {
+export function getWallMaterial(hex = '#EFECE3', wallFinish = 'matte', opts = {}) {
+  const sheen = opts.wallSheen || 'eggshell';
+  const sheenPresets = {
+    matte: { roughness: 0.92, specularIntensity: 0.16, clearcoat: 0.0, clearcoatRoughness: 0.85, envMapIntensity: 0.32 },
+    eggshell: { roughness: 0.76, specularIntensity: 0.25, clearcoat: 0.05, clearcoatRoughness: 0.56, envMapIntensity: 0.44 },
+    satin: { roughness: 0.48, specularIntensity: 0.44, clearcoat: 0.18, clearcoatRoughness: 0.32, envMapIntensity: 0.66 },
+    gloss: { roughness: 0.22, specularIntensity: 0.74, clearcoat: 0.48, clearcoatRoughness: 0.14, envMapIntensity: 0.92 },
+  };
+  const sp = sheenPresets[sheen] || sheenPresets.eggshell;
+
+  let map = null;
   if (wallFinish === 'wallpaper') {
-    const [c, ctx] = makeCanvas(128, 128);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.fillStyle = 'rgba(0,0,0,0.045)';
-    for (let x = 0; x < 128; x += 6) ctx.fillRect(x, 0, 1.5, 128);
-    for (let y = 0; y < 128; y += 10) ctx.fillRect(0, y, 128, 1);
-    const map = finalizeTex(c, 8, 5, true);
-    return new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), map, roughness: 0.88, metalness: 0.02 });
+    let wpTex = TEX_CACHE.get('wall:wallpaper-map');
+    if (!wpTex) {
+      const [c, ctx] = makeCanvas(128, 128);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(0,0,0,0.045)';
+      for (let x = 0; x < 128; x += 6) ctx.fillRect(x, 0, 1.5, 128);
+      for (let y = 0; y < 128; y += 10) ctx.fillRect(0, y, 128, 1);
+      wpTex = finalizeTex(c, 8, 5, true);
+      TEX_CACHE.set('wall:wallpaper-map', wpTex);
+    }
+    map = wpTex;
   }
-  return new THREE.MeshStandardMaterial({
+
+  const mat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(hex),
-    normalMap: getWallPlasterNormal(),
+    map,
+    normalMap: wallFinish === 'wallpaper' ? null : getWallPlasterNormal(),
     normalScale: new THREE.Vector2(0.14, 0.14),
-    roughness: 0.86,
-    metalness: 0.02,
-    envMapIntensity: 0.85,
+    roughness: wallFinish === 'wallpaper' ? Math.max(0.82, sp.roughness) : sp.roughness,
+    metalness: 0.01,
+    specularIntensity: sp.specularIntensity,
+    clearcoat: wallFinish === 'wallpaper' ? 0.0 : sp.clearcoat,
+    clearcoatRoughness: sp.clearcoatRoughness,
+    envMapIntensity: sp.envMapIntensity,
   });
+
+  applyTrueRalPigmentShader(mat, {
+    hex,
+    label: opts.wallLabel || '',
+    prevHex: opts.prevWallHex || hex,
+    prevLabel: opts.prevWallLabel || '',
+    compareActive: Boolean(opts.compareWall),
+    kind: 'wall',
+  });
+  return mat;
 }
 
 function addMesh(parent, geo, mat, x = 0, y = 0, z = 0, cast = true, receive = true) {
@@ -786,7 +999,10 @@ function tagInteractive(obj, id) {
 
 // Mimari oda kabuğu + 4 duvar akıllı kesit + gerçek etkileşimli Kapı, Pencere, Perde ve Tavan Aydınlatması
 export function buildArchitecturalRoom({
-  width, depth, height, wallHex, wallFinish, floorFinish, floorHex = '',
+  width, depth, height, wallHex, wallLabel = '', wallFinish, wallSheen = 'eggshell',
+  floorFinish, floorHex = '', floorColorLabel = '', floorSheen = 'satin',
+  prevWallHex = '', prevWallLabel = '', prevFloorHex = '', prevFloorLabel = '',
+  compareTarget = null,
   ceilingType, ceilingHex = '#F7F5F0', ceilingLight = 1.0,
   archState = {}, lightMode = 'day', showGrid = false,
 }) {
@@ -795,8 +1011,20 @@ export function buildArchitecturalRoom({
   const t = 0.16;
   const nightBoost = lightMode === 'night' ? 2.1 : lightMode === 'sunset' ? 1.15 : 0.35;
 
-  const floorMat = getFloorMaterial(floorFinish, width, depth, floorHex);
-  const wallMat = getWallMaterial(wallHex, wallFinish);
+  const floorMat = getFloorMaterial(floorFinish, width, depth, floorHex, {
+    floorColorLabel,
+    floorSheen,
+    prevFloorHex,
+    prevFloorLabel,
+    compareFloor: compareTarget === 'floor',
+  });
+  const wallMat = getWallMaterial(wallHex, wallFinish, {
+    wallLabel,
+    wallSheen,
+    prevWallHex,
+    prevWallLabel,
+    compareWall: compareTarget === 'wall',
+  });
   const outerPlasterMat = new THREE.MeshStandardMaterial({ color: lightMode === 'night' ? '#363A46' : '#BEB7AA', roughness: 0.88, metalness: 0.02 });
   const studioPlinthMat = new THREE.MeshStandardMaterial({ color: lightMode === 'night' ? '#1E222D' : '#CBC4B8', roughness: 0.92, metalness: 0.01 });
   const trimMat = new THREE.MeshStandardMaterial({ color: ceilingHex || '#F7F5F0', roughness: 0.55, metalness: 0.04 });
@@ -878,10 +1106,10 @@ export function buildArchitecturalRoom({
       const cx = i * (frameW + 0.22);
       const cy = height * 0.52;
       const cz = -depth / 2 + 0.015;
-      addMesh(backWallGroup, new THREE.BoxGeometry(frameW, 0.032, 0.022), trimMat, cx, cy + frameH / 2, cz, false, true);
-      addMesh(backWallGroup, new THREE.BoxGeometry(frameW, 0.032, 0.022), trimMat, cx, cy - frameH / 2, cz, false, true);
-      addMesh(backWallGroup, new THREE.BoxGeometry(0.032, frameH, 0.022), trimMat, cx - frameW / 2, cy, cz, false, true);
-      addMesh(backWallGroup, new THREE.BoxGeometry(0.032, frameH, 0.022), trimMat, cx + frameW / 2, cy, cz, false, true);
+      addMesh(backWallGroup, new THREE.BoxGeometry(frameW, 0.032, 0.022), wallMat, cx, cy + frameH / 2, cz, false, true);
+      addMesh(backWallGroup, new THREE.BoxGeometry(frameW, 0.032, 0.022), wallMat, cx, cy - frameH / 2, cz, false, true);
+      addMesh(backWallGroup, new THREE.BoxGeometry(0.032, frameH, 0.022), wallMat, cx - frameW / 2, cy, cz, false, true);
+      addMesh(backWallGroup, new THREE.BoxGeometry(0.032, frameH, 0.022), wallMat, cx + frameW / 2, cy, cz, false, true);
     }
   }
   tagSurface(backWallGroup, 'wall');

@@ -6,9 +6,9 @@ import path from 'node:path';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('Phase A: ProStudio3D wires AgX tone mapping, RectAreaLight, architectural IBL, and desktop Bloom post-processing', () => {
+test('Phase A: ProStudio3D wires NeutralToneMapping, RectAreaLight, architectural IBL, and desktop Bloom post-processing', () => {
   const src = read('src/components/studio/ProStudio3D.jsx');
-  assert.match(src, /THREE\.AgXToneMapping/, 'Expected AgXToneMapping');
+  assert.match(src, /THREE\.NeutralToneMapping/, 'Expected Khronos NeutralToneMapping for true RAL pigment accuracy');
   assert.match(src, /RectAreaLightUniformsLib\.init\(\)/, 'Expected RectAreaLightUniformsLib.init()');
   assert.match(src, /new THREE\.RectAreaLight\(/, 'Expected window RectAreaLight');
   assert.match(src, /new EffectComposer\(/, 'Expected EffectComposer');
@@ -75,4 +75,35 @@ test('Studio onboarding: enlarged 4-step guide strictly locks background until S
   assert.match(css, /\.lz-pro3d-handle-pin/, 'Expected pulsing handle callout pin CSS');
   assert.match(css, /\.lz-pro3d-shell\.is-guide-locked[\s\S]*?pointer-events:\s*none\s*!important/, 'Expected background pointer lock');
   assert.match(css, /\.lz-pro3d-guide-focus[\s\S]*?pointer-events:\s*none\s*!important/, 'Expected highlighted zone pointer lock');
+});
+
+test('True-RAL accuracy: custom GLSL pigment shader, luminous RAL 6038 fluorescence, neutral floor grain, LRV, sheen, and 3D split compare', async () => {
+  const { RAL_CLASSIC_213, computeHexLrv, computePigmentChroma, isLuminousRal } = await import('../src/data/ralPalette.js');
+  const ral6038 = RAL_CLASSIC_213.find((c) => c.code === '6038');
+  assert.ok(ral6038, 'RAL 6038 must exist in RAL_CLASSIC_213');
+  assert.equal(ral6038.hex, '#00B51A');
+  assert.equal(ral6038.luminous, true, 'RAL 6038 must be flagged as official luminous/fluorescent pigment');
+  assert.ok(ral6038.lrv >= 30 && ral6038.lrv <= 36, `Expected realistic CIE LRV for RAL 6038, got ${ral6038.lrv}`);
+  assert.ok(computePigmentChroma('#00B51A') > 0.65, 'RAL 6038 must have high pigment chroma');
+  assert.ok(computePigmentChroma('#F4F1EA') < 0.08, 'RAL 9010 white must remain neutral (low chroma)');
+  assert.equal(isLuminousRal('#00B51A', 'RAL 6038 · Fosforlu Yeşil'), true);
+  assert.equal(isLuminousRal('#F4F1EA', 'RAL 9010 · Saf Beyaz'), false);
+  assert.ok(computeHexLrv('#F4F1EA') > 85, 'RAL 9010 must have high LRV');
+
+  const pbr = read('src/components/studio/studioPbrEngine.js');
+  assert.match(pbr, /export function applyTrueRalPigmentShader\(/, 'Expected custom GLSL True-RAL pigment shader');
+  assert.match(pbr, /uFluorescence/, 'Expected GLSL fluorescence uniform for luminous RAL codes');
+  assert.match(pbr, /uChromaBoost/, 'Expected GLSL chroma preservation uniform');
+  assert.match(pbr, /uCompareActive/, 'Expected GLSL 3D split-comparison uniform');
+  assert.match(pbr, /function createNeutralGrainCanvas\(/, 'Expected neutral luminance floor grain generator to prevent brown mud');
+  assert.match(pbr, /hasCustomRal \? maps\.neutralMap : maps\.map/, 'Expected neutralMap when custom RAL floorHex is active');
+
+  const studio = read('src/components/studio/ProStudio3D.jsx');
+  assert.match(studio, /WALL_SHEENS/, 'Expected wall sheen selector');
+  assert.match(studio, /FLOOR_SHEENS/, 'Expected floor sheen selector');
+  assert.match(studio, /compareTarget/, 'Expected 3D Before/After split compare toggle');
+  assert.match(studio, /lz-ral-truth-card/, 'Expected side-by-side pure RAL swatch truth card');
+
+  const modal = read('src/components/studio/RalPaletteModal.jsx');
+  assert.match(modal, /lz-ral-compare-strip/, 'Expected live hover compare strip in RAL modal');
 });

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search, X, Palette } from 'lucide-react';
-import { SERIES, RAL_CLASSIC_213, searchRalColors } from '../../data/ralPalette';
+import { SERIES, RAL_CLASSIC_213, searchRalColors, computeHexLrv, isLuminousRal } from '../../data/ralPalette';
 
 const MODAL_SERIES = [
   { id: 'fav', label: 'Mimari Favoriler' },
@@ -8,13 +8,26 @@ const MODAL_SERIES = [
   ...SERIES.filter((s) => s.id !== 'fav'),
 ];
 
-export default function RalPaletteModal({ open, onClose, activeHex, onSelect }) {
+export default function RalPaletteModal({ open, onClose, activeHex, activeLabel = '', onSelect }) {
   const [query, setQuery] = useState('');
   const [series, setSeries] = useState('fav');
+  const [hoverColor, setHoverColor] = useState(null);
 
   const results = useMemo(() => searchRalColors(query, series), [query, series]);
+  const currentEntry = useMemo(() => {
+    const up = String(activeHex || '').toUpperCase();
+    return RAL_CLASSIC_213.find((c) => c.hex === up) || {
+      ral: activeLabel || up || 'Mevcut',
+      name: '',
+      hex: /^#[0-9A-F]{6}$/.test(up) ? up : '#EFECE3',
+      lrv: computeHexLrv(up || '#EFECE3'),
+      luminous: isLuminousRal(up, activeLabel),
+    };
+  }, [activeHex, activeLabel]);
 
   if (!open) return null;
+
+  const previewEntry = hoverColor || currentEntry;
 
   return (
     <div
@@ -29,11 +42,33 @@ export default function RalPaletteModal({ open, onClose, activeHex, onSelect }) 
         <div className="lz-ral-head">
           <div>
             <h3>RAL Classic Renk Kartelası ({RAL_CLASSIC_213.length})</h3>
-            <p>Duvarına anında uygulamak için bir renk seç veya kod / isim ile ara.</p>
+            <p>Gerçek kartela farkını yan yana gör, seçtiğin kodu anında yüzeye uygula.</p>
           </div>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Kartelayı kapat" style={{ padding: '6px 8px' }}>
             <X size={16} />
           </button>
+        </div>
+
+        {/* Canlı Mevcut ↔ Seçilecek RAL Yan Yana Gerçek Fark Önizleme Şeridi */}
+        <div className="lz-ral-compare-strip" aria-label="Gerçek RAL renk farkı önizlemesi">
+          <div className="lz-ral-compare-swatches">
+            <span className="lz-ral-compare-half" style={{ background: currentEntry.hex }} title={`Mevcut: ${currentEntry.ral}`} />
+            <span className="lz-ral-compare-half" style={{ background: previewEntry.hex }} title={`Önizleme: ${previewEntry.ral}`} />
+          </div>
+          <div className="lz-ral-compare-info">
+            <div>
+              <small>Mevcut Renk</small>
+              <strong>{currentEntry.ral}{currentEntry.name ? ` · ${currentEntry.name}` : ''}</strong>
+            </div>
+            <span className="lz-ral-compare-arrow">→</span>
+            <div>
+              <small>{hoverColor ? 'Kartela Önizleme (Saf Referans)' : 'Üzerine gelerek farkı kıyasla'}</small>
+              <strong>
+                {previewEntry.ral}{previewEntry.name ? ` · ${previewEntry.name}` : ''} · LRV %{previewEntry.lrv}
+                {previewEntry.luminous ? ' · Fosforlu' : ''}
+              </strong>
+            </div>
+          </div>
         </div>
 
         <div className="lz-ral-controls">
@@ -85,7 +120,7 @@ export default function RalPaletteModal({ open, onClose, activeHex, onSelect }) 
           ))}
         </div>
 
-        <div className="lz-ral-grid">
+        <div className="lz-ral-grid" onMouseLeave={() => setHoverColor(null)}>
           {results.map((c) => {
             const isSel = String(activeHex || '').toUpperCase() === c.hex;
             return (
@@ -93,16 +128,23 @@ export default function RalPaletteModal({ open, onClose, activeHex, onSelect }) 
                 key={c.code}
                 type="button"
                 className={`lz-ral-item ${isSel ? 'on' : ''}`}
+                onMouseEnter={() => setHoverColor(c)}
+                onFocus={() => setHoverColor(c)}
                 onClick={() => {
                   onSelect?.(c);
                   onClose?.();
                 }}
               >
-                <span className="lz-ral-chip" style={{ background: c.hex }} />
+                <span className="lz-ral-chip" style={{ background: c.hex }}>
+                  {c.luminous && <i className="lz-ral-lum-dot" title="Fosforlu / Floresan Pigment" />}
+                </span>
                 <div className="lz-ral-meta">
-                  <strong>{c.ral}</strong>
+                  <strong>
+                    {c.ral}
+                    {c.luminous && <em className="lz-ral-lum-tag">Fosforlu</em>}
+                  </strong>
                   <span>{c.name}</span>
-                  <small>{c.hex}</small>
+                  <small>{c.hex} · LRV %{c.lrv}</small>
                 </div>
               </button>
             );

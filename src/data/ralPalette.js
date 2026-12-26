@@ -255,15 +255,57 @@ const RAW = [
     ['9023', 'İnci Koyu Gri', '#797B7A'],
   ];
 
-export const RAL_CLASSIC_213 = RAW.map(([code, name, hex]) => ({
-  code,
-  ral: "RAL " + code,
-  name,
-  label: "RAL " + code + " · " + name,
-  hex: hex.toUpperCase(),
-  series: code[0],
-  fav: FAV_CODES.has(code),
-}));
+// Resmi RAL Classic Fosforlu / Floresan (Luminous) boya kodları
+export const LUMINOUS_RAL_CODES = new Set(['1026', '2005', '2007', '3024', '3026', '6038']);
+export const LUMINOUS_RAL_HEXES = new Set(['#FFFF00', '#FF4D06', '#FFB200', '#FF2D21', '#FF2A1B', '#00B51A']);
+
+function parseHexRgb01(hex = '') {
+  const clean = String(hex || '').trim().replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [0.9, 0.9, 0.88];
+  return [
+    parseInt(clean.slice(0, 2), 16) / 255,
+    parseInt(clean.slice(2, 4), 16) / 255,
+    parseInt(clean.slice(4, 6), 16) / 255,
+  ];
+}
+
+// CIE bağıl parlaklık — LRV (Light Reflectance Value / Işık Yansıtma Değeri %0-100)
+export function computeHexLrv(hex = '') {
+  const [sr, sg, sb] = parseHexRgb01(hex);
+  const toLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const y = 0.2126 * toLin(sr) + 0.7152 * toLin(sg) + 0.0722 * toLin(sb);
+  return Math.max(0, Math.min(100, Math.round(y * 100)));
+}
+
+// Boya pigment doygunluğu (nötr beyaz/gri/siyah = 0, saf/fosforlu pigmentler -> 1)
+export function computePigmentChroma(hex = '') {
+  const [r, g, b] = parseHexRgb01(hex);
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  return +(mx - mn).toFixed(3);
+}
+
+export function isLuminousRal(hex = '', label = '') {
+  const up = String(hex || '').trim().toUpperCase();
+  if (LUMINOUS_RAL_HEXES.has(up)) return true;
+  const m = String(label || '').match(/\b(1026|2005|2007|3024|3026|6038)\b/);
+  return Boolean(m);
+}
+
+export const RAL_CLASSIC_213 = RAW.map(([code, name, hex]) => {
+  const normHex = hex.toUpperCase();
+  return {
+    code,
+    ral: "RAL " + code,
+    name,
+    label: "RAL " + code + " · " + name,
+    hex: normHex,
+    series: code[0],
+    fav: FAV_CODES.has(code),
+    lrv: computeHexLrv(normHex),
+    luminous: LUMINOUS_RAL_CODES.has(code),
+  };
+});
 
 const normTr = (s) => String(s || "").toLocaleLowerCase("tr-TR").trim();
 
