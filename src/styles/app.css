@@ -12884,10 +12884,119 @@ select.btn::picker-icon,
   font-size: 12px;
   color: #2E1065;
 }
+.lz-photo-coach-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #FAF7FF;
+  border-bottom: 1px solid #E5DBF8;
+  font-size: 12px;
+  color: #2E1065;
+  line-height: 1.4;
+}
+.lz-photo-coach-bar.is-tape {
+  background: #EFF6FF;
+  border-bottom-color: #BFDBFE;
+  color: #1E3A8A;
+}
+.lz-photo-coach-bar.is-shield {
+  background: #ECFDF5;
+  border-bottom-color: #A7F3D0;
+  color: #065F46;
+}
 .lz-photo-tools-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+.lz-photo-tool-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid #DDD2F5;
+  background: #FFFFFF;
+  color: #1A0B33;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.14s ease;
+}
+.lz-photo-tool-btn:hover {
+  background: #F6F1FE;
+  border-color: #C4B5FD;
+}
+.lz-photo-tool-btn.on {
+  background: linear-gradient(135deg, #6D28D9 0%, #5B21B6 100%);
+  border-color: #4C1D95;
+  color: #FFFFFF;
+  box-shadow: 0 6px 14px -8px rgba(91, 33, 182, 0.72);
+}
+.lz-photo-tool-btn.on.is-tape {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+  border-color: #1E40AF;
+  color: #FFFFFF;
+}
+.lz-photo-tool-btn.on.is-shield {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  border-color: #065F46;
+  color: #FFFFFF;
+}
+.lz-photo-preset-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+.lz-photo-preset-pill {
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid #DDD2F5;
+  background: #FAF8FF;
+  color: #2E1065;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.lz-photo-preset-pill.on {
+  background: #5B21B6;
+  border-color: #4C1D95;
+  color: #FFFFFF;
+}
+.lz-photo-badge-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lz-photo-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #1E293B;
+  cursor: pointer;
+}
+.lz-photo-mini-pill.tape {
+  border-color: #93C5FD;
+  background: #EFF6FF;
+  color: #1E40AF;
+}
+.lz-photo-mini-pill.shield {
+  border-color: #6EE7B7;
+  background: #ECFDF5;
+  color: #065F46;
 }
 .lz-photo-edge-toggle {
   display: inline-flex;

@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Upload, Wand2, Paintbrush, Eraser, Undo2, RotateCcw,
   Download, FileCheck2, SplitSquareHorizontal, Sun, Sparkles, Palette,
   Layers, Sofa, FlipHorizontal, Trash2, ZoomIn, ZoomOut, Hand,
-  Pentagon, ShieldCheck, Check, X,
+  Pentagon, ShieldCheck, Shield, Ruler, Check, X, Eye, EyeOff,
 } from 'lucide-react';
 import { RAL_CLASSIC_213, computeHexLrv } from '../../data/ralPalette';
 import RalPaletteModal from './RalPaletteModal';
@@ -13,7 +13,9 @@ import {
   getFloorTextureImageData, drawPhotoDecorItem,
 } from './photoDecorEngine';
 import {
-  computeEdgeMap,
+  analyzeArchitecturalPhoto,
+  rasterizeBarrierMasks,
+  clearRectPaint,
   smartEdgeFloodFill,
   paintSmartBrush,
   fillPolygonMask,
@@ -37,6 +39,12 @@ const RAL_PAINTS = [
   { code: 'RAL 3012', name: 'Sıcak Terracotta', hex: '#C68B73' },
   { code: 'RAL 1001', name: 'Kum Beji', hex: '#D0B894' },
   { code: 'RAL 6038', name: 'Fosforlu Yeşil', hex: '#00B51A' },
+];
+
+const WAND_PRESETS = [
+  { id: 'strict', label: 'Sıkı Kestirme', tolerance: 18, barrier: 26, desc: 'Tavan, süpürgelik & tablo/saat koruması maksimum' },
+  { id: 'balanced', label: 'Dengeli', tolerance: 24, barrier: 34, desc: 'Gölgeli duvarlar için dengeli yayılım' },
+  { id: 'wide', label: 'Geniş Yüzey', tolerance: 33, barrier: 44, desc: 'Dokulu zemin ve parçalı duvarlar için' },
 ];
 
 const PHOTO_SHEENS = [
@@ -67,41 +75,57 @@ function createSampleRoomDataUrl(variant = 'salon') {
   c.height = 700;
   const ctx = c.getContext('2d');
 
-  const backGrad = ctx.createLinearGradient(0, 0, 1100, 480);
+  // Arka duvar
+  const backGrad = ctx.createLinearGradient(180, 70, 920, 464);
   if (variant === 'mutfak') {
-    backGrad.addColorStop(0, '#E8E4DC');
-    backGrad.addColorStop(1, '#D3CEC4');
-  } else if (variant === 'yatak') {
-    backGrad.addColorStop(0, '#EAE5DD');
-    backGrad.addColorStop(1, '#CFC8BC');
-  } else {
-    backGrad.addColorStop(0, '#EFECE6');
+    backGrad.addColorStop(0, '#EAE6DE');
     backGrad.addColorStop(1, '#D5D0C6');
+  } else if (variant === 'yatak') {
+    backGrad.addColorStop(0, '#ECE7DF');
+    backGrad.addColorStop(1, '#D2CBC0');
+  } else {
+    backGrad.addColorStop(0, '#ECE8E0');
+    backGrad.addColorStop(1, '#D6D0C5');
   }
   ctx.fillStyle = backGrad;
-  ctx.fillRect(180, 70, 740, 410);
+  ctx.fillRect(180, 70, 740, 394);
 
+  // Sol duvar
   const leftGrad = ctx.createLinearGradient(0, 0, 180, 0);
-  leftGrad.addColorStop(0, '#C6C1B8');
-  leftGrad.addColorStop(1, '#DCD7CE');
+  leftGrad.addColorStop(0, '#C5C0B7');
+  leftGrad.addColorStop(1, '#DBD6CD');
   ctx.fillStyle = leftGrad;
   ctx.beginPath();
   ctx.moveTo(0, 0); ctx.lineTo(180, 70); ctx.lineTo(180, 480); ctx.lineTo(0, 620); ctx.closePath();
   ctx.fill();
 
+  // Sağ duvar
   const rightGrad = ctx.createLinearGradient(920, 0, 1100, 0);
-  rightGrad.addColorStop(0, '#D4CFC5');
-  rightGrad.addColorStop(1, '#B8B2A7');
+  rightGrad.addColorStop(0, '#D3CEC4');
+  rightGrad.addColorStop(1, '#B7B1A6');
   ctx.fillStyle = rightGrad;
   ctx.beginPath();
   ctx.moveTo(1100, 0); ctx.lineTo(920, 70); ctx.lineTo(920, 480); ctx.lineTo(1100, 620); ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = '#F7F5F0';
+  // Beyaz tavan + gerçekçi tavan kestirme gölge çizgisi
+  ctx.fillStyle = '#FAF9F6';
   ctx.beginPath();
   ctx.moveTo(0, 0); ctx.lineTo(1100, 0); ctx.lineTo(920, 70); ctx.lineTo(180, 70); ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(85, 78, 68, 0.34)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(180, 70); ctx.lineTo(920, 70); ctx.lineTo(1100, 0);
+  ctx.stroke();
 
+  // Duvar köşe kırılım çizgileri
+  ctx.strokeStyle = 'rgba(92, 85, 75, 0.28)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(180, 70); ctx.lineTo(180, 480); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(920, 70); ctx.lineTo(920, 480); ctx.stroke();
+
+  // Zemin (ahşap parke)
   const floorGrad = ctx.createLinearGradient(0, 480, 0, 700);
   floorGrad.addColorStop(0, '#C7A377');
   floorGrad.addColorStop(1, '#9E784E');
@@ -110,30 +134,38 @@ function createSampleRoomDataUrl(variant = 'salon') {
   ctx.moveTo(180, 480); ctx.lineTo(920, 480); ctx.lineTo(1100, 620); ctx.lineTo(1100, 700); ctx.lineTo(0, 700); ctx.lineTo(0, 620); ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = 'rgba(70,45,20,0.16)';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.4;
   for (let i = 1; i < 8; i++) {
     const y = 480 + i * 28;
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1100, y); ctx.stroke();
   }
 
-  ctx.fillStyle = '#F4F2EC';
+  // Arka ve yan süpürgelikler
+  ctx.fillStyle = '#F6F4EF';
   ctx.fillRect(180, 464, 740, 16);
+  ctx.strokeStyle = 'rgba(90, 82, 70, 0.35)';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(180, 464, 740, 16);
+  ctx.beginPath(); ctx.moveTo(0, 620); ctx.lineTo(180, 480); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(920, 480); ctx.lineTo(1100, 620); ctx.stroke();
 
+  // Sol pencere
   ctx.fillStyle = '#E6F2FA';
   ctx.beginPath();
   ctx.moveTo(32, 120); ctx.lineTo(145, 145); ctx.lineTo(145, 395); ctx.lineTo(32, 435); ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(100,110,125,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
 
   if (variant === 'mutfak') {
     ctx.fillStyle = '#F8F7F4';
     ctx.fillRect(260, 140, 560, 115);
-    ctx.strokeStyle = '#D6D2C9'; ctx.lineWidth = 2; ctx.strokeRect(260, 140, 560, 115);
+    ctx.strokeStyle = '#B8B2A6'; ctx.lineWidth = 2; ctx.strokeRect(260, 140, 560, 115);
     ctx.fillStyle = '#3F444A';
     ctx.fillRect(240, 345, 600, 18);
     ctx.fillStyle = '#EFECE6';
     ctx.fillRect(250, 363, 580, 117);
-    ctx.strokeStyle = '#D0CCC2'; ctx.strokeRect(250, 363, 580, 117);
+    ctx.strokeStyle = '#B8B2A6'; ctx.strokeRect(250, 363, 580, 117);
   } else if (variant === 'yatak') {
     ctx.fillStyle = '#6E5A49';
     ctx.fillRect(360, 300, 380, 130);
@@ -145,11 +177,36 @@ function createSampleRoomDataUrl(variant = 'salon') {
     ctx.strokeStyle = '#333'; ctx.lineWidth = 4; ctx.strokeRect(485, 140, 130, 115);
     ctx.fillStyle = '#C99B72'; ctx.beginPath(); ctx.arc(550, 198, 32, 0, Math.PI * 2); ctx.fill();
   } else {
-    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(465, 135, 170, 130);
-    ctx.strokeStyle = '#2B2E34'; ctx.lineWidth = 5; ctx.strokeRect(465, 135, 170, 130);
-    ctx.fillStyle = '#D89B6A'; ctx.fillRect(490, 160, 65, 80);
-    ctx.fillStyle = '#5F7464'; ctx.beginPath(); ctx.arc(580, 200, 28, 0, Math.PI * 2); ctx.fill();
+    // 1. Çerçeveli Mimari Tablo
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(430, 135, 170, 130);
+    ctx.strokeStyle = '#2B2E34'; ctx.lineWidth = 5; ctx.strokeRect(430, 135, 170, 130);
+    ctx.fillStyle = '#D89B6A'; ctx.fillRect(455, 160, 65, 80);
+    ctx.fillStyle = '#5F7464'; ctx.beginPath(); ctx.arc(545, 200, 28, 0, Math.PI * 2); ctx.fill();
 
+    // 2. Duvarda Asılı Yuvarlak Duvar Saati (Tablo & Saat koruma doğrulaması için)
+    const cx = 720;
+    const cy = 188;
+    const cr = 42;
+    ctx.fillStyle = '#FAF9F5';
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#4A433B';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.stroke();
+    // Saat kadran çizgileri + akrep & yelkovan
+    ctx.strokeStyle = '#2B2E34';
+    ctx.lineWidth = 2;
+    for (let hIdx = 0; hIdx < 12; hIdx++) {
+      const ang = (hIdx * Math.PI) / 6;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * (cr - 10), cy + Math.sin(ang) * (cr - 10));
+      ctx.lineTo(cx + Math.cos(ang) * (cr - 5), cy + Math.sin(ang) * (cr - 5));
+      ctx.stroke();
+    }
+    ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 16, cy + 6); ctx.stroke();
+
+    // Koltuk & Orta Sehpa
     ctx.fillStyle = '#4A5568';
     ctx.beginPath(); ctx.roundRect(310, 340, 480, 125, 16); ctx.fill();
     ctx.fillStyle = '#5A677D';
@@ -162,7 +219,7 @@ function createSampleRoomDataUrl(variant = 'salon') {
     ctx.fillRect(465, 555, 10, 40); ctx.fillRect(625, 555, 10, 40);
   }
 
-  return c.toDataURL('image/jpeg', 0.94);
+  return c.toDataURL('image/png');
 }
 
 export default function PhotoRedesignStudio({ onToast }) {
@@ -172,11 +229,12 @@ export default function PhotoRedesignStudio({ onToast }) {
   const canvasRef = useRef(null);
   const origCanvasRef = useRef(null);
   const paintLayerRef = useRef(null);
-  const edgeMapRef = useRef(null);
+  const archAnalysisRef = useRef(null);
   const historyRef = useRef([]);
   const brushSeedRgbRef = useRef(null);
   const lastBrushPtRef = useRef(null);
   const panStartRef = useRef(null);
+  const dragBoxStartRef = useRef(null); // Boyacı Bandı / Nesne Koru / Hızlı Kutu Sürükleme için
 
   const [hasImage, setHasImage] = useState(false);
   const [imgSize, setImgSize] = useState({ w: 0, h: 0 });
@@ -186,15 +244,27 @@ export default function PhotoRedesignStudio({ onToast }) {
   const [selectedFloorTex, setSelectedFloorTex] = useState(PHOTO_FLOOR_TEXTURES[0]);
   const [selectedRal, setSelectedRal] = useState(RAL_PAINTS[7]); // Adaçayı Yeşili default
   const [customHex, setCustomHex] = useState('#89A083');
-  const [tool, setTool] = useState('wand'); // 'wand' | 'polygon' | 'brush' | 'eraser' | 'pan'
-  const [tolerance, setTolerance] = useState(28);
-  const [featherPx, setFeatherPx] = useState(2);
-  const [brushSize, setBrushSize] = useState(24);
-  const [brushHardness, setBrushHardness] = useState(0.65);
+
+  // 'wand' | 'tape' | 'shield' | 'polygon' | 'brush' | 'eraser' | 'pan'
+  const [tool, setTool] = useState('wand');
+  const [wandPreset, setWandPreset] = useState('strict');
+  const [tolerance, setTolerance] = useState(18);
+  const [edgeBarrier, setEdgeBarrier] = useState(26);
+  const [featherPx, setFeatherPx] = useState(1);
+  const [brushSize, setBrushSize] = useState(22);
+  const [brushHardness, setBrushHardness] = useState(0.68);
   const [edgeProtect, setEdgeProtect] = useState(true);
   const [paintSheen, setPaintSheen] = useState('eggshell');
   const [opacity, setOpacity] = useState(0.88);
   const [zoom, setZoom] = useState(1);
+
+  // Boyacı Bandı (tapeLines: [{ id, x1, y1, x2, y2 }]) & Tablo/Saat Kalkanı (shieldRects: [{ id, x1, y1, x2, y2 }])
+  const [tapeLines, setTapeLines] = useState([]);
+  const [shieldRects, setShieldRects] = useState([]);
+  const [showGuides, setShowGuides] = useState(true);
+  const [tapeAnchor, setTapeAnchor] = useState(null); // 2-tıkla bant modu desteği
+  const [liveDragPreview, setLiveDragPreview] = useState(null); // { kind: 'tape'|'shield'|'polyRect', x1, y1, x2, y2 }
+
   const [polyPoints, setPolyPoints] = useState([]);
   const [hoverPt, setHoverPt] = useState(null);
   const [lightPreset, setLightPreset] = useState('none');
@@ -215,7 +285,7 @@ export default function PhotoRedesignStudio({ onToast }) {
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiProcessing, setAiProcessing] = useState(false);
   const [aiSharpness, setAiSharpness] = useState(72);
-  const [aiResult, setAiResult] = useState(null); // { dataUrl, origDataUrl, width, height, origW, origH, scale }
+  const [aiResult, setAiResult] = useState(null);
   const [aiPreviewSplit, setAiPreviewSplit] = useState(50);
 
   const selectedDecor = decorItems.find((d) => d.id === selectedDecorId) || null;
@@ -223,6 +293,20 @@ export default function PhotoRedesignStudio({ onToast }) {
   const activeColorLabel = surfaceMode === 'floor'
     ? `Zemin · ${selectedFloorTex.label}`
     : (selectedRal ? `${selectedRal.code} · ${selectedRal.name}` : `Özel Renk (${customHex.toUpperCase()})`);
+
+  // Bant ve Koruma Kalkanı piksel maskelerini hızlı önbellekte tut (<2ms)
+  const barrierMasks = useMemo(() => {
+    if (!imgSize.w || !imgSize.h) return { tapeMask: null, shieldMask: null };
+    return rasterizeBarrierMasks(imgSize.w, imgSize.h, tapeLines, shieldRects);
+  }, [imgSize.w, imgSize.h, tapeLines, shieldRects]);
+
+  const applyWandPreset = (presetId) => {
+    const p = WAND_PRESETS.find((it) => it.id === presetId);
+    if (!p) return;
+    setWandPreset(p.id);
+    setTolerance(p.tolerance);
+    setEdgeBarrier(p.barrier);
+  };
 
   const renderCleanCompositeToCanvas = useCallback((targetCanvas, { includeSplit = false, includeOverlays = false } = {}) => {
     const orig = origCanvasRef.current;
@@ -245,6 +329,7 @@ export default function PhotoRedesignStudio({ onToast }) {
     compositeTrueRalPhoto({
       origData,
       layerData,
+      shieldMask: barrierMasks.shieldMask,
       outData: out.data,
       w,
       h,
@@ -290,35 +375,190 @@ export default function PhotoRedesignStudio({ onToast }) {
       vctx.restore();
     }
 
-    if (includeOverlays && tool === 'polygon' && polyPoints.length > 0) {
+    // Yalnızca düzenleme ekranında görünen yardımcı rehberler (indirilen fotoğrafta asla çıkmaz!)
+    if (includeOverlays && !compareMode && showGuides) {
+      const scaleW = Math.max(1, w / 900);
+
+      // 1. Tablo / Saat Koruma Kalkanları (Yeşil Kalkan Kutuları)
+      if (shieldRects.length > 0) {
+        vctx.save();
+        shieldRects.forEach((rc, idx) => {
+          const rx = Math.min(rc.x1, rc.x2);
+          const ry = Math.min(rc.y1, rc.y2);
+          const rw = Math.abs(rc.x2 - rc.x1);
+          const rh = Math.abs(rc.y2 - rc.y1);
+          vctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+          vctx.fillRect(rx, ry, rw, rh);
+          vctx.strokeStyle = '#059669';
+          vctx.lineWidth = Math.max(2, 2.2 * scaleW);
+          vctx.setLineDash([6, 4]);
+          vctx.strokeRect(rx, ry, rw, rh);
+          vctx.setLineDash([]);
+          // Küçük kalkan etiketi
+          const tag = `🛡️ Koru #${idx + 1}`;
+          vctx.font = `700 ${Math.round(11 * scaleW)}px system-ui, sans-serif`;
+          const tw = vctx.measureText(tag).width + 10 * scaleW;
+          const th = 18 * scaleW;
+          vctx.fillStyle = 'rgba(5, 150, 105, 0.92)';
+          vctx.fillRect(rx, Math.max(0, ry - th), tw, th);
+          vctx.fillStyle = '#FFFFFF';
+          vctx.fillText(tag, rx + 5 * scaleW, Math.max(th - 5 * scaleW, ry - 5 * scaleW));
+        });
+        vctx.restore();
+      }
+
+      // 2. Mavi Boyacı Bantları (Kestirme Sınır Çizgileri)
+      if (tapeLines.length > 0) {
+        vctx.save();
+        tapeLines.forEach((ln) => {
+          vctx.strokeStyle = 'rgba(37, 99, 235, 0.88)';
+          vctx.lineWidth = Math.max(4, 5 * scaleW);
+          vctx.lineCap = 'round';
+          vctx.beginPath();
+          vctx.moveTo(ln.x1, ln.y1);
+          vctx.lineTo(ln.x2, ln.y2);
+          vctx.stroke();
+
+          vctx.strokeStyle = '#FFFFFF';
+          vctx.lineWidth = Math.max(1.2, 1.5 * scaleW);
+          vctx.setLineDash([6, 5]);
+          vctx.beginPath();
+          vctx.moveTo(ln.x1, ln.y1);
+          vctx.lineTo(ln.x2, ln.y2);
+          vctx.stroke();
+          vctx.setLineDash([]);
+
+          // Uç tutamaç noktaları
+          [
+            [ln.x1, ln.y1],
+            [ln.x2, ln.y2],
+          ].forEach(([px, py]) => {
+            vctx.fillStyle = '#1D4ED8';
+            vctx.strokeStyle = '#FFFFFF';
+            vctx.lineWidth = 2;
+            vctx.beginPath();
+            vctx.arc(px, py, Math.max(4, 4.5 * scaleW), 0, Math.PI * 2);
+            vctx.fill();
+            vctx.stroke();
+          });
+        });
+        vctx.restore();
+      }
+    }
+
+    // 3. Canlı Sürükleme Önizlemesi (Boyacı Bandı, Koruma Kalkanı veya Hızlı Dikdörtgen Boyama)
+    if (includeOverlays && liveDragPreview) {
+      const { kind, x1, y1, x2, y2 } = liveDragPreview;
+      const scaleW = Math.max(1, w / 900);
       vctx.save();
-      vctx.strokeStyle = '#7C3AED';
-      vctx.lineWidth = Math.max(2, Math.round(w / 460));
-      vctx.setLineDash([7, 5]);
+      if (kind === 'tape') {
+        vctx.strokeStyle = 'rgba(37, 99, 235, 0.94)';
+        vctx.lineWidth = Math.max(4.5, 5.5 * scaleW);
+        vctx.lineCap = 'round';
+        vctx.beginPath();
+        vctx.moveTo(x1, y1);
+        vctx.lineTo(x2, y2);
+        vctx.stroke();
+        vctx.strokeStyle = '#FFFFFF';
+        vctx.lineWidth = 1.6;
+        vctx.setLineDash([6, 5]);
+        vctx.beginPath();
+        vctx.moveTo(x1, y1);
+        vctx.lineTo(x2, y2);
+        vctx.stroke();
+      } else if (kind === 'shield') {
+        const rx = Math.min(x1, x2);
+        const ry = Math.min(y1, y2);
+        const rw = Math.abs(x2 - x1);
+        const rh = Math.abs(y2 - y1);
+        vctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+        vctx.fillRect(rx, ry, rw, rh);
+        vctx.strokeStyle = '#059669';
+        vctx.lineWidth = Math.max(2.2, 2.5 * scaleW);
+        vctx.setLineDash([6, 4]);
+        vctx.strokeRect(rx, ry, rw, rh);
+      } else if (kind === 'polyRect') {
+        const rx = Math.min(x1, x2);
+        const ry = Math.min(y1, y2);
+        const rw = Math.abs(x2 - x1);
+        const rh = Math.abs(y2 - y1);
+        const [cr, cg, cb] = hexToRgb(surfaceMode === 'floor' ? selectedFloorTex.hex : activeColorHex);
+        vctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, 0.42)`;
+        vctx.fillRect(rx, ry, rw, rh);
+        vctx.strokeStyle = '#7C3AED';
+        vctx.lineWidth = Math.max(2, 2.4 * scaleW);
+        vctx.strokeRect(rx, ry, rw, rh);
+      }
+      vctx.restore();
+    }
+
+    // 2-Tıkla Boyacı Bandı Başlangıç Noktası Önizlemesi
+    if (includeOverlays && tool === 'tape' && tapeAnchor && hoverPt) {
+      const scaleW = Math.max(1, w / 900);
+      vctx.save();
+      vctx.strokeStyle = 'rgba(37, 99, 235, 0.9)';
+      vctx.lineWidth = Math.max(4, 5 * scaleW);
+      vctx.lineCap = 'round';
+      vctx.beginPath();
+      vctx.moveTo(tapeAnchor.x, tapeAnchor.y);
+      vctx.lineTo(hoverPt.x, hoverPt.y);
+      vctx.stroke();
+      vctx.strokeStyle = '#FFFFFF';
+      vctx.lineWidth = 1.5;
+      vctx.setLineDash([6, 5]);
+      vctx.beginPath();
+      vctx.moveTo(tapeAnchor.x, tapeAnchor.y);
+      vctx.lineTo(hoverPt.x, hoverPt.y);
+      vctx.stroke();
+      vctx.restore();
+    }
+
+    // 4. Köşe Seç (Çokgen) Canlı Boya Dolgu Önizlemesi + Numaralı Köşe İğneleri
+    if (includeOverlays && tool === 'polygon' && polyPoints.length > 0) {
+      const scaleW = Math.max(1, w / 900);
+      const [cr, cg, cb] = hexToRgb(surfaceMode === 'floor' ? selectedFloorTex.hex : activeColorHex);
+      vctx.save();
       vctx.beginPath();
       vctx.moveTo(polyPoints[0].x, polyPoints[0].y);
       for (let i = 1; i < polyPoints.length; i++) {
         vctx.lineTo(polyPoints[i].x, polyPoints[i].y);
       }
       if (hoverPt) vctx.lineTo(hoverPt.x, hoverPt.y);
+      if (polyPoints.length >= 2) {
+        vctx.closePath();
+        vctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, 0.38)`;
+        vctx.fill();
+      }
+      vctx.strokeStyle = '#6D28D9';
+      vctx.lineWidth = Math.max(2.2, 2.5 * scaleW);
+      vctx.setLineDash([7, 5]);
       vctx.stroke();
       vctx.setLineDash([]);
+
       polyPoints.forEach((pt, idx) => {
-        vctx.fillStyle = idx === 0 ? '#16A34A' : '#7C3AED';
+        const pinR = (idx === 0 ? 9 : 7) * scaleW;
+        vctx.fillStyle = idx === 0 ? '#16A34A' : '#6D28D9';
         vctx.strokeStyle = '#FFFFFF';
-        vctx.lineWidth = 2;
+        vctx.lineWidth = 2.2;
         vctx.beginPath();
-        vctx.arc(pt.x, pt.y, idx === 0 ? 7 : 5, 0, Math.PI * 2);
+        vctx.arc(pt.x, pt.y, pinR, 0, Math.PI * 2);
         vctx.fill();
         vctx.stroke();
+
+        vctx.fillStyle = '#FFFFFF';
+        vctx.font = `800 ${Math.round(10 * scaleW)}px system-ui, sans-serif`;
+        vctx.textAlign = 'center';
+        vctx.textBaseline = 'middle';
+        vctx.fillText(String(idx + 1), pt.x, pt.y);
       });
       vctx.restore();
     }
 
+    // 5. Fırça / Silgi Canlı İmleç Halkası
     if (includeOverlays && (tool === 'brush' || tool === 'eraser') && hoverPt && studioTab === 'surface') {
       vctx.save();
       vctx.strokeStyle = tool === 'eraser' ? '#EF4444' : '#7C3AED';
-      vctx.lineWidth = 1.8;
+      vctx.lineWidth = 2;
       vctx.setLineDash([4, 3]);
       vctx.beginPath();
       vctx.arc(hoverPt.x, hoverPt.y, brushSize, 0, Math.PI * 2);
@@ -338,7 +578,12 @@ export default function PhotoRedesignStudio({ onToast }) {
       vctx.stroke();
       vctx.restore();
     }
-  }, [compareMode, splitPct, opacity, paintSheen, lightPreset, brightness, warmth, decorItems, selectedDecorId, tool, polyPoints, hoverPt, brushSize, studioTab]);
+  }, [
+    compareMode, splitPct, opacity, paintSheen, lightPreset, brightness, warmth,
+    decorItems, selectedDecorId, tool, polyPoints, hoverPt, brushSize, studioTab,
+    barrierMasks, showGuides, shieldRects, tapeLines, liveDragPreview, tapeAnchor,
+    surfaceMode, selectedFloorTex.hex, activeColorHex,
+  ]);
 
   const composite = useCallback(() => {
     renderCleanCompositeToCanvas(canvasRef.current, { includeSplit: true, includeOverlays: true });
@@ -363,9 +608,9 @@ export default function PhotoRedesignStudio({ onToast }) {
       octx.drawImage(img, 0, 0, w, h);
       origCanvasRef.current = orig;
 
-      // İnce işçilik için Sobel kenar haritasını bir kez ön-hesapla
+      // LAB + Scharr + Kestirme + Tablo/Saat Detay analizini bir kez önbelleğe hesapla
       const origPixels = octx.getImageData(0, 0, w, h).data;
-      edgeMapRef.current = computeEdgeMap(origPixels, w, h);
+      archAnalysisRef.current = analyzeArchitecturalPhoto(origPixels, w, h);
 
       const layer = paintLayerRef.current || document.createElement('canvas');
       layer.width = w;
@@ -379,6 +624,10 @@ export default function PhotoRedesignStudio({ onToast }) {
       setDecorItems([]);
       setSelectedDecorId(null);
       setPolyPoints([]);
+      setTapeLines([]);
+      setShieldRects([]);
+      setTapeAnchor(null);
+      setLiveDragPreview(null);
       setZoom(1);
       setBrightness(100);
       setWarmth(0);
@@ -402,7 +651,7 @@ export default function PhotoRedesignStudio({ onToast }) {
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         loadImageSrc(reader.result);
-        onToast?.('Fotoğraf yüklendi! Kenar korumalı sihirli değnek, çokgen cetvel veya ince fırçayla boyayabilirsin.', false);
+        onToast?.('Fotoğraf analiz edildi! Kestirme korumalı Akıllı Yüzey, Boyacı Bandı veya Tablo/Saat Koru ile boyayabilirsin.', false);
       }
     };
     reader.readAsDataURL(file);
@@ -424,14 +673,35 @@ export default function PhotoRedesignStudio({ onToast }) {
     });
   };
 
-  const getCanvasPoint = (ev) => {
+  const getCanvasPoint = (ev, clampToBounds = false) => {
     const view = canvasRef.current;
     if (!view) return null;
     const rect = view.getBoundingClientRect();
-    const x = Math.floor(((ev.clientX - rect.left) / rect.width) * view.width);
-    const y = Math.floor(((ev.clientY - rect.top) / rect.height) * view.height);
+    let x = Math.floor(((ev.clientX - rect.left) / Math.max(1, rect.width)) * view.width);
+    let y = Math.floor(((ev.clientY - rect.top) / Math.max(1, rect.height)) * view.height);
+    if (clampToBounds) {
+      x = Math.max(0, Math.min(view.width - 1, x));
+      y = Math.max(0, Math.min(view.height - 1, y));
+      return { x, y };
+    }
     if (x < 0 || y < 0 || x >= view.width || y >= view.height) return null;
     return { x, y };
+  };
+
+  const snapTapeEndpoint = (p1, p2, shiftKey = false) => {
+    if (!p1 || !p2) return p2;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const angDeg = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI);
+    // Shift basılıysa veya çizgi yatay/dikeye çok yakınsa (<3°) jilet gibi düzle
+    if (shiftKey) {
+      if (angDeg < 22.5 || angDeg > 157.5) return { x: p2.x, y: p1.y };
+      if (angDeg > 67.5 && angDeg < 112.5) return { x: p1.x, y: p2.y };
+    } else {
+      if (angDeg < 2.6 || angDeg > 177.4) return { x: p2.x, y: p1.y };
+      if (angDeg > 87.4 && angDeg < 92.6) return { x: p1.x, y: p2.y };
+    }
+    return p2;
   };
 
   const floodFillWall = (startX, startY) => {
@@ -450,7 +720,12 @@ export default function PhotoRedesignStudio({ onToast }) {
     const painted = smartEdgeFloodFill({
       origData,
       layerData: layerImg.data,
-      edgeMap: edgeMapRef.current,
+      archAnalysis: archAnalysisRef.current,
+      edgeMap: archAnalysisRef.current?.edgeMap,
+      tapeMask: barrierMasks.tapeMask,
+      shieldMask: barrierMasks.shieldMask,
+      surfaceMode,
+      protectObjects: edgeProtect,
       w,
       h,
       startX,
@@ -458,7 +733,7 @@ export default function PhotoRedesignStudio({ onToast }) {
       targetRgb: hexToRgb(activeColorHex),
       floorTexData,
       tolerance,
-      edgeBarrier: edgeProtect ? 38 : 95,
+      edgeBarrier: edgeProtect ? edgeBarrier : 88,
       featherPx,
     });
 
@@ -469,10 +744,10 @@ export default function PhotoRedesignStudio({ onToast }) {
     }
   };
 
-  const applyPolygon = (isErase = false) => {
+  const applyPolygonPoints = useCallback((pts, isErase = false) => {
     const layer = paintLayerRef.current;
-    if (!layer || polyPoints.length < 3) {
-      onToast?.('Çokgen maskesi için fotoğrafta en az 3 köşe noktasına tıkla.', false);
+    if (!layer || !Array.isArray(pts) || pts.length < 3) {
+      onToast?.('Düz alan boyamak için en az 3 köşe seç veya kutu sürükle.', false);
       return;
     }
     pushHistory();
@@ -483,9 +758,10 @@ export default function PhotoRedesignStudio({ onToast }) {
     const floorTexData = !isErase && surfaceMode === 'floor' ? getFloorTextureImageData(selectedFloorTex.id, w, h) : null;
     const painted = fillPolygonMask({
       layerData: layerImg.data,
+      shieldMask: barrierMasks.shieldMask,
       w,
       h,
-      points: polyPoints,
+      points: pts,
       isEraser: isErase,
       targetRgb: hexToRgb(activeColorHex),
       floorTexData,
@@ -496,7 +772,24 @@ export default function PhotoRedesignStudio({ onToast }) {
     }
     setPolyPoints([]);
     setTimeout(() => composite(), 0);
-  };
+  }, [activeColorHex, barrierMasks.shieldMask, composite, onToast, selectedFloorTex.id, surfaceMode]);
+
+  // Klavye kısayolları: Enter -> Çokgeni boya, Escape -> Aktif çizimi iptal et
+  useEffect(() => {
+    if (!hasImage) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setPolyPoints([]);
+        setTapeAnchor(null);
+        setLiveDragPreview(null);
+      } else if (e.key === 'Enter' && tool === 'polygon' && polyPoints.length >= 3) {
+        e.preventDefault();
+        applyPolygonPoints(polyPoints, false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hasImage, tool, polyPoints, applyPolygonPoints]);
 
   const paintBrushSegment = (x0, y0, x1, y1) => {
     const orig = origCanvasRef.current;
@@ -520,7 +813,9 @@ export default function PhotoRedesignStudio({ onToast }) {
       paintSmartBrush({
         origData,
         layerData: layerImg.data,
-        edgeMap: edgeMapRef.current,
+        edgeMap: archAnalysisRef.current?.edgeMap,
+        tapeMask: barrierMasks.tapeMask,
+        shieldMask: barrierMasks.shieldMask,
         w,
         h,
         x: px,
@@ -528,7 +823,7 @@ export default function PhotoRedesignStudio({ onToast }) {
         radius: brushSize,
         hardness: brushHardness,
         edgeProtect: edgeProtect && tool !== 'eraser',
-        tolerance: Math.max(24, tolerance + 4),
+        tolerance: Math.max(20, tolerance + 4),
         isEraser: tool === 'eraser',
         targetRgb,
         floorTexData,
@@ -590,6 +885,26 @@ export default function PhotoRedesignStudio({ onToast }) {
     setSelectedDecorId(null);
   };
 
+  const commitShieldRect = (x1, y1, x2, y2) => {
+    const rw = Math.abs(x2 - x1);
+    const rh = Math.abs(y2 - y1);
+    if (rw < 8 || rh < 8) return;
+    const rect = { id: `sh-${Date.now()}`, x1, y1, x2, y2 };
+    // Eğer tablonun/saatin üstüne önceden boya taşmışsa anında temizle!
+    const layer = paintLayerRef.current;
+    if (layer) {
+      pushHistory();
+      const lctx = layer.getContext('2d');
+      const img = lctx.getImageData(0, 0, layer.width, layer.height);
+      if (clearRectPaint(img.data, layer.width, layer.height, rect) > 0) {
+        lctx.putImageData(img, 0, 0);
+      }
+    }
+    setShieldRects((prev) => [...prev, rect]);
+    setShowGuides(true);
+    onToast?.('Tablo / nesne koruma kalkanına alındı! Üzerine boya değmeyecek.', false);
+  };
+
   const handlePointerDown = (ev) => {
     if (!hasImage) return;
     if (tool === 'pan') {
@@ -611,15 +926,46 @@ export default function PhotoRedesignStudio({ onToast }) {
     if (selectedDecorId) setSelectedDecorId(null);
     if (studioTab === 'decor') return;
 
+    // 1. Mavi Boyacı Bandı (Cetvel): Bas-sürükle-bırak VEYA 2-tık
+    if (tool === 'tape') {
+      if (tapeAnchor) {
+        const snapped = snapTapeEndpoint(tapeAnchor, pt, ev.shiftKey);
+        if (Math.hypot(snapped.x - tapeAnchor.x, snapped.y - tapeAnchor.y) >= 8) {
+          setTapeLines((prev) => [...prev, { id: `tp-${Date.now()}`, x1: tapeAnchor.x, y1: tapeAnchor.y, x2: snapped.x, y2: snapped.y }]);
+          setShowGuides(true);
+        }
+        setTapeAnchor(null);
+        return;
+      }
+      dragBoxStartRef.current = { kind: 'tape', x1: pt.x, y1: pt.y };
+      setLiveDragPreview({ kind: 'tape', x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+      try { ev.currentTarget.setPointerCapture?.(ev.pointerId); } catch {}
+      return;
+    }
+
+    // 2. Tablo / Saat Koruma Kalkanı: Bas-sürükle kutu
+    if (tool === 'shield') {
+      dragBoxStartRef.current = { kind: 'shield', x1: pt.x, y1: pt.y };
+      setLiveDragPreview({ kind: 'shield', x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+      try { ev.currentTarget.setPointerCapture?.(ev.pointerId); } catch {}
+      return;
+    }
+
+    // 3. Köşe Seç (Düz Alan): Hem hızlı kutu sürükleme hem köşe-köşe tıklama!
     if (tool === 'polygon') {
-      if (polyPoints.length >= 3) {
+      if (polyPoints.length === 0) {
+        dragBoxStartRef.current = { kind: 'polyRect', x1: pt.x, y1: pt.y };
+      } else if (polyPoints.length >= 3) {
         const first = polyPoints[0];
-        if (Math.hypot(pt.x - first.x, pt.y - first.y) <= 16) {
-          applyPolygon(false);
+        const view = canvasRef.current;
+        const rect = view?.getBoundingClientRect();
+        const pxScale = view && rect ? view.width / Math.max(1, rect.width) : 1;
+        const closeRadius = Math.max(18, Math.round(24 * pxScale));
+        if (Math.hypot(pt.x - first.x, pt.y - first.y) <= closeRadius) {
+          applyPolygonPoints(polyPoints, false);
           return;
         }
       }
-      setPolyPoints((prev) => [...prev, pt]);
       return;
     }
 
@@ -645,8 +991,23 @@ export default function PhotoRedesignStudio({ onToast }) {
       stageScrollRef.current.scrollTop = p.st - (ev.clientY - p.cy);
       return;
     }
-    const pt = getCanvasPoint(ev);
+    const pt = getCanvasPoint(ev, Boolean(dragBoxStartRef.current));
     if (pt) setHoverPt(pt);
+
+    const dragStart = dragBoxStartRef.current;
+    if (dragStart && pt) {
+      if (dragStart.kind === 'tape') {
+        const end = snapTapeEndpoint({ x: dragStart.x1, y: dragStart.y1 }, pt, ev.shiftKey);
+        setLiveDragPreview({ kind: 'tape', x1: dragStart.x1, y1: dragStart.y1, x2: end.x, y2: end.y });
+      } else if (dragStart.kind === 'shield') {
+        setLiveDragPreview({ kind: 'shield', x1: dragStart.x1, y1: dragStart.y1, x2: pt.x, y2: pt.y });
+      } else if (dragStart.kind === 'polyRect') {
+        if (Math.hypot(pt.x - dragStart.x1, pt.y - dragStart.y1) >= 14) {
+          setLiveDragPreview({ kind: 'polyRect', x1: dragStart.x1, y1: dragStart.y1, x2: pt.x, y2: pt.y });
+        }
+      }
+      return;
+    }
 
     const dd = dragDecorRef.current;
     if (dd && pt) {
@@ -659,7 +1020,66 @@ export default function PhotoRedesignStudio({ onToast }) {
     lastBrushPtRef.current = pt;
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (ev) => {
+    const dragStart = dragBoxStartRef.current;
+    if (dragStart) {
+      const pt = getCanvasPoint(ev, true) || hoverPt || { x: dragStart.x1, y: dragStart.y1 };
+      const dist = Math.hypot(pt.x - dragStart.x1, pt.y - dragStart.y1);
+
+      if (dragStart.kind === 'tape') {
+        const end = snapTapeEndpoint({ x: dragStart.x1, y: dragStart.y1 }, pt, ev?.shiftKey);
+        if (dist >= 10) {
+          setTapeLines((prev) => [
+            ...prev,
+            { id: `tp-${Date.now()}`, x1: dragStart.x1, y1: dragStart.y1, x2: end.x, y2: end.y },
+          ]);
+          setShowGuides(true);
+          setTapeAnchor(null);
+        } else {
+          // Kullanıcı sürüklemek yerine tek dokunduysa 2. nokta için başlangıcı sabitle!
+          setTapeAnchor({ x: dragStart.x1, y: dragStart.y1 });
+        }
+      } else if (dragStart.kind === 'shield') {
+        if (dist >= 12) {
+          commitShieldRect(dragStart.x1, dragStart.y1, pt.x, pt.y);
+        } else {
+          // Tek tık yapıldıysa tıklanan yerde pratik 90x90 px saat/priz koruma kutusu oluştur
+          const r = Math.max(24, Math.round((imgSize.w || 800) * 0.045));
+          commitShieldRect(dragStart.x1 - r, dragStart.y1 - r, dragStart.x1 + r, dragStart.y1 + r);
+        }
+      } else if (dragStart.kind === 'polyRect') {
+        if (dist >= 18 && polyPoints.length === 0) {
+          // Hızlı dikdörtgen sürükleme -> Anında boya!
+          applyPolygonPoints(
+            [
+              { x: dragStart.x1, y: dragStart.y1 },
+              { x: pt.x, y: dragStart.y1 },
+              { x: pt.x, y: pt.y },
+              { x: dragStart.x1, y: pt.y },
+            ],
+            false
+          );
+        } else {
+          setPolyPoints((prev) => [...prev, { x: dragStart.x1, y: dragStart.y1 }]);
+        }
+      }
+
+      dragBoxStartRef.current = null;
+      setLiveDragPreview(null);
+      return;
+    }
+
+    // Çokgen modunda 2., 3., 4. köşe tıklamaları
+    if (tool === 'polygon' && polyPoints.length > 0 && ev?.type === 'pointerup') {
+      const pt = getCanvasPoint(ev);
+      if (pt) {
+        const last = polyPoints[polyPoints.length - 1];
+        if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 4) {
+          setPolyPoints((prev) => [...prev, pt]);
+        }
+      }
+    }
+
     panStartRef.current = null;
     dragDecorRef.current = null;
     lastBrushPtRef.current = null;
@@ -683,6 +1103,10 @@ export default function PhotoRedesignStudio({ onToast }) {
     pushHistory();
     layer.getContext('2d').clearRect(0, 0, layer.width, layer.height);
     setPolyPoints([]);
+    setTapeLines([]);
+    setShieldRects([]);
+    setTapeAnchor(null);
+    setLiveDragPreview(null);
     setLightPreset('none');
     setBrightness(100);
     setWarmth(0);
@@ -775,6 +1199,13 @@ export default function PhotoRedesignStudio({ onToast }) {
     navigate('/ilanlar?new=1&from=studio');
   };
 
+  const switchTool = (nextTool) => {
+    setTool(nextTool);
+    setPolyPoints([]);
+    setTapeAnchor(null);
+    setLiveDragPreview(null);
+  };
+
   const targetDims = imgSize.w ? computeEnhancedDimensions(imgSize.w, imgSize.h, 2, 2400) : null;
 
   return (
@@ -851,7 +1282,7 @@ export default function PhotoRedesignStudio({ onToast }) {
                   <button
                     type="button"
                     className={`lz-photo-zbtn ${tool === 'pan' ? 'on' : ''}`}
-                    onClick={() => setTool((t) => (t === 'pan' ? 'brush' : 'pan'))}
+                    onClick={() => switchTool(tool === 'pan' ? 'brush' : 'pan')}
                     title="Yakınlaştırılmış fotoğrafı kaydır"
                   >
                     <Hand size={13} />
@@ -861,25 +1292,107 @@ export default function PhotoRedesignStudio({ onToast }) {
             )}
           </div>
 
-          {/* Çokgen / Cetvel aktif eylem şeridi */}
-          {hasImage && tool === 'polygon' && (
-            <div className="lz-photo-poly-bar" role="status">
+          {/* Her Aracın Çalışma Prensibini Anında Gösteren Canlı Rehber & Bant/Kalkan Yönetimi */}
+          {hasImage && studioTab === 'surface' && (
+            <div
+              className={`lz-photo-coach-bar ${tool === 'tape' ? 'is-tape' : tool === 'shield' ? 'is-shield' : ''}`}
+              role="status"
+            >
               <span>
-                <strong>Cetvel / Çokgen:</strong> Köşelere tıkla ({polyPoints.length} nokta) — yeşil ilk noktaya tıklayınca kapanır.
+                {tool === 'wand' && (
+                  <>
+                    <strong>🪄 Akıllı Yüzey:</strong> {surfaceMode === 'floor' ? 'Zemine' : 'Duvara'} <strong>tek tıkla</strong>; tavan kestirmesi, süpürgelik ve tablo/saat kenarlarında otomatik durur.
+                  </>
+                )}
+                {tool === 'tape' && (
+                  <>
+                    <strong>📏 Boyacı Bandı (Cetvel):</strong> Tavan veya süpürgelik boyunca <strong>basılı tutup düz çizgi çek</strong> (veya 2 uca tıkla) — boya bu mavi bandı asla geçmez!
+                  </>
+                )}
+                {tool === 'shield' && (
+                  <>
+                    <strong>🛡️ Tablo / Saat Koru:</strong> Duvardaki tablo, saat veya pencere üzerine <strong>basılı tutup kutu çek</strong> — kalkan içine boya değmez ve taşan boya silinir.
+                  </>
+                )}
+                {tool === 'polygon' && (
+                  <>
+                    <strong>📐 Köşe Seç ({polyPoints.length} köşe):</strong> Hızlıca <strong>kutu sürükle</strong> ya da köşelere sırayla tıklayıp yeşil <strong>1</strong> noktasına veya <strong>Alanı Boya</strong> butonuna bas.
+                  </>
+                )}
+                {tool === 'brush' && (
+                  <>
+                    <strong>🖌️ Kestirme Fırçası:</strong> Köşe ve detayları boya; kenar koruması, boyacı bantları ve korunan tablolar aktif kalır.
+                  </>
+                )}
+                {tool === 'eraser' && (
+                  <>
+                    <strong>🧽 Silgi:</strong> İstenmeyen boyayı orijinal fotoğrafa zarar vermeden temizle.
+                  </>
+                )}
+                {tool === 'pan' && (
+                  <>
+                    <strong>✋ Kaydırma Modu:</strong> Yakınlaştırılmış fotoğrafı sürükleyerek gez.
+                  </>
+                )}
               </span>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-brand btn-sm" disabled={polyPoints.length < 3} onClick={() => applyPolygon(false)}>
-                  <Check size={13} /> Alanı Boya
-                </button>
-                <button type="button" className="btn btn-sm" disabled={polyPoints.length < 3} onClick={() => applyPolygon(true)}>
-                  <Eraser size={13} /> Alanı Sil
-                </button>
-                <button type="button" className="btn btn-sm" disabled={!polyPoints.length} onClick={() => setPolyPoints((p) => p.slice(0, -1))}>
-                  Geri
-                </button>
-                <button type="button" className="btn btn-sm" disabled={!polyPoints.length} onClick={() => setPolyPoints([])}>
-                  Temizle
-                </button>
+
+              <div className="lz-photo-badge-strip">
+                {tool === 'polygon' && polyPoints.length > 0 && (
+                  <>
+                    <button type="button" className="btn btn-brand btn-sm" disabled={polyPoints.length < 3} onClick={() => applyPolygonPoints(polyPoints, false)}>
+                      <Check size={13} /> Alanı Boya
+                    </button>
+                    <button type="button" className="btn btn-sm" disabled={polyPoints.length < 3} onClick={() => applyPolygonPoints(polyPoints, true)}>
+                      <Eraser size={13} /> Alanı Sil
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => setPolyPoints((p) => p.slice(0, -1))}>
+                      Geri
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => setPolyPoints([])}>
+                      İptal
+                    </button>
+                  </>
+                )}
+
+                {tapeLines.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="lz-photo-mini-pill tape"
+                      onClick={() => setTapeLines((p) => p.slice(0, -1))}
+                      title="Son çekilen mavi boyacı bandını kaldır"
+                    >
+                      📏 Bant ({tapeLines.length}) · Sonuncuyu Sök
+                    </button>
+                    {tapeLines.length > 1 && (
+                      <button type="button" className="lz-photo-mini-pill" onClick={() => setTapeLines([])}>
+                        Tüm Bantları Sök
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {shieldRects.length > 0 && (
+                  <button
+                    type="button"
+                    className="lz-photo-mini-pill shield"
+                    onClick={() => setShieldRects((p) => p.slice(0, -1))}
+                    title="Son eklenen tablo/saat koruma kalkanını kaldır"
+                  >
+                    🛡️ Koruma ({shieldRects.length}) · Sonuncuyu Kaldır
+                  </button>
+                )}
+
+                {(tapeLines.length > 0 || shieldRects.length > 0) && (
+                  <button
+                    type="button"
+                    className="lz-photo-mini-pill"
+                    onClick={() => setShowGuides((v) => !v)}
+                    title="Bant ve koruma çizgilerini ekranda gizle/göster (indirirken zaten gizlenir)"
+                  >
+                    {showGuides ? <EyeOff size={12} /> : <Eye size={12} />} {showGuides ? 'Çizgileri Gizle' : 'Çizgileri Göster'}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -894,11 +1407,11 @@ export default function PhotoRedesignStudio({ onToast }) {
                 <Upload size={26} />
               </div>
               <h2 className="lz-photo-drop-title">
-                Odanın Fotoğrafını Yükle, İnce İşçilikle Boya &amp; AI ile Netleştir
+                Odanın Fotoğrafını Yükle, Kestirme Hassasiyetiyle Boya &amp; AI ile Netleştir
               </h2>
               <p className="lz-photo-drop-desc">
-                Kenar korumalı akıllı alan seçimi, <strong>Cetvel / Çokgen</strong> köşe maskesi, <strong>%400 yakınlaştırma</strong>
-                ve indirirken <strong>2x AI/HD Netleştirme</strong> ile stüdyo kalitesinde sonuç al.
+                Tavan kestirmesi ve süpürgelik algılayan <strong>Akıllı Yüzey</strong>, sürükle-bırak <strong>Boyacı Bandı (Cetvel)</strong>,
+                <strong> Tablo / Saat Koruma Kalkanı</strong> ve <strong>2x AI/HD Netleştirme</strong> ile profesyonel sonuç al.
               </p>
 
               <button
@@ -911,7 +1424,7 @@ export default function PhotoRedesignStudio({ onToast }) {
 
               <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #E2E8F0' }}>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 10 }}>
-                  Veya Hemen Örnek Odada Dene
+                  Veya Hemen Örnek Odada Dene (Tablo, Saat &amp; Kestirme Testi)
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <button type="button" className="btn btn-sm" onClick={() => loadImageSrc(createSampleRoomDataUrl('salon'), 'Salon')}>
@@ -938,8 +1451,8 @@ export default function PhotoRedesignStudio({ onToast }) {
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
-                  onPointerLeave={() => { handlePointerUp(); setHoverPt(null); }}
-                  onDoubleClick={() => { if (tool === 'polygon' && polyPoints.length >= 3) applyPolygon(false); }}
+                  onPointerLeave={() => { if (!dragBoxStartRef.current) { handlePointerUp(); setHoverPt(null); } }}
+                  onDoubleClick={() => { if (tool === 'polygon' && polyPoints.length >= 3) applyPolygonPoints(polyPoints, false); }}
                   style={{
                     width: `${Math.round(zoom * 100)}%`,
                     maxHeight: zoom > 1 ? 'none' : '60vh',
@@ -948,7 +1461,7 @@ export default function PhotoRedesignStudio({ onToast }) {
                     margin: '0 auto',
                     borderRadius: 10,
                     touchAction: tool === 'pan' ? 'auto' : 'none',
-                    cursor: tool === 'pan' ? 'grab' : tool === 'wand' || tool === 'polygon' ? 'crosshair' : 'none',
+                    cursor: tool === 'pan' ? 'grab' : (tool === 'brush' || tool === 'eraser') ? 'none' : 'crosshair',
                   }}
                 />
               </div>
@@ -974,7 +1487,11 @@ export default function PhotoRedesignStudio({ onToast }) {
 
               {imgSize.w > 0 && (
                 <div className="lz-photo-canvas-meta">
-                  <span>{imgSize.w}×{imgSize.h} px · Zoom %{Math.round(zoom * 100)} · {edgeProtect ? 'Kenar Koruması Açık' : 'Serbest Boyama'}</span>
+                  <span>
+                    {imgSize.w}×{imgSize.h} px · Zoom %{Math.round(zoom * 100)}
+                    {tapeLines.length > 0 ? ` · ${tapeLines.length} Bant` : ''}
+                    {shieldRects.length > 0 ? ` · ${shieldRects.length} Koruma` : ''}
+                  </span>
                   <span>Aktif: <strong style={{ color: '#fff' }}>{activeColorLabel}</strong></span>
                 </div>
               )}
@@ -1007,50 +1524,103 @@ export default function PhotoRedesignStudio({ onToast }) {
                 </button>
               </div>
 
-              {/* 4 İnce İşçilik Aracı */}
+              {/* 6 Profesyonel Boyacı & Maskeleme Aracı */}
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 800, color: '#4C1D95', textTransform: 'uppercase', letterSpacing: '.06em' }}>
-                    İnce İşçilik Araçları
+                    Boyama &amp; Kestirme Araçları
                   </span>
                   <button
                     type="button"
                     className={`lz-photo-edge-toggle ${edgeProtect ? 'on' : ''}`}
                     onClick={() => setEdgeProtect((v) => !v)}
-                    title="Kapı kasası, süpürgelik ve mobilya kenarlarına boyanın taşmasını önler"
+                    title="Tavan kestirmesi, süpürgelik ve tablo/saat kenarlarına taşmayı önler"
                   >
                     <ShieldCheck size={12} /> Kenar Koruması: {edgeProtect ? 'Açık' : 'Kapalı'}
                   </button>
                 </div>
 
                 <div className="lz-photo-tools-grid">
-                  <button type="button" className={`btn btn-sm ${tool === 'wand' ? 'btn-brand' : ''}`} onClick={() => { setTool('wand'); setPolyPoints([]); }} title="Kenar korumalı akıllı tek tık alan boyama">
-                    <Wand2 size={13} /> Akıllı Alan
+                  <button
+                    type="button"
+                    className={`lz-photo-tool-btn ${tool === 'wand' ? 'on' : ''}`}
+                    onClick={() => switchTool('wand')}
+                    title="Tavan kestirmesi, süpürgelik ve tablo/saat korumalı tek tık yüzey boyama"
+                  >
+                    <Wand2 size={14} /> Akıllı Yüzey
                   </button>
-                  <button type="button" className={`btn btn-sm ${tool === 'polygon' ? 'btn-brand' : ''}`} onClick={() => setTool('polygon')} title="Tavan, süpürgelik ve köşeler için jilet keskinliğinde düz çizgi maskesi">
-                    <Pentagon size={13} /> Cetvel
+                  <button
+                    type="button"
+                    className={`lz-photo-tool-btn is-tape ${tool === 'tape' ? 'on' : ''}`}
+                    onClick={() => switchTool('tape')}
+                    title="Basılı tutup düz çizgi çek: Boyanın asla geçemeyeceği mavi boyacı bandı (Cetvel)"
+                  >
+                    <Ruler size={14} /> Boyacı Bandı (Cetvel)
                   </button>
-                  <button type="button" className={`btn btn-sm ${tool === 'brush' ? 'btn-brand' : ''}`} onClick={() => { setTool('brush'); setPolyPoints([]); }} title="Kenar korumalı yumuşak ince işçilik fırçası">
-                    <Paintbrush size={13} /> İnce Fırça
+                  <button
+                    type="button"
+                    className={`lz-photo-tool-btn is-shield ${tool === 'shield' ? 'on' : ''}`}
+                    onClick={() => switchTool('shield')}
+                    title="Tablo, saat, TV veya pencere üstüne kutu çekerek boyaya karşı kilitle"
+                  >
+                    <Shield size={14} /> Tablo / Saat Koru
                   </button>
-                  <button type="button" className={`btn btn-sm ${tool === 'eraser' ? 'btn-brand' : ''}`} onClick={() => { setTool('eraser'); setPolyPoints([]); }} title="Taşan kenarları hassasça temizle">
-                    <Eraser size={13} /> Silgi
+                  <button
+                    type="button"
+                    className={`lz-photo-tool-btn ${tool === 'polygon' ? 'on' : ''}`}
+                    onClick={() => switchTool('polygon')}
+                    title="Kutu sürükleyerek veya 4 köşeye tıklayarak düz duvar/zemin boya"
+                  >
+                    <Pentagon size={14} /> Köşe Seç (Düz Alan)
+                  </button>
+                  <button
+                    type="button"
+                    className={`lz-photo-tool-btn ${tool === 'brush' ? 'on' : ''}`}
+                    onClick={() => switchTool('brush')}
+                    title="Kenar ve bant korumalı yumuşak kestirme fırçası"
+                  >
+                    <Paintbrush size={14} /> Kestirme Fırçası
+                  </button>
+                  <button
+                    type="button"
+                    className={`lz-photo-tool-btn ${tool === 'eraser' ? 'on' : ''}`}
+                    onClick={() => switchTool('eraser')}
+                    title="Taşan kenarları hassasça temizle"
+                  >
+                    <Eraser size={14} /> Silgi
                   </button>
                 </div>
 
                 {tool === 'wand' && (
-                  <div style={{ marginTop: 9, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#475569', marginBottom: 3 }}>
-                        <span>Renk Toleransı</span><strong>{tolerance}</strong>
-                      </div>
-                      <input type="range" min={8} max={60} value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))} style={{ width: '100%', accentColor: '#7C3AED' }} />
+                  <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                    <div className="lz-photo-preset-row" role="group" aria-label="Kestirme Hassasiyet Modu">
+                      {WAND_PRESETS.map((pr) => (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          className={`lz-photo-preset-pill ${wandPreset === pr.id ? 'on' : ''}`}
+                          onClick={() => applyWandPreset(pr.id)}
+                          title={pr.desc}
+                        >
+                          {pr.label}
+                        </button>
+                      ))}
                     </div>
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#475569', marginBottom: 3 }}>
-                        <span>Kenar Yumuşatma (Feather)</span><strong>{featherPx} px</strong>
+                        <span>Yüzey Yayılım Hassasiyeti</span><strong>{tolerance}</strong>
                       </div>
-                      <input type="range" min={0} max={3} step={1} value={featherPx} onChange={(e) => setFeatherPx(Number(e.target.value))} style={{ width: '100%', accentColor: '#7C3AED' }} />
+                      <input
+                        type="range"
+                        min={8}
+                        max={48}
+                        value={tolerance}
+                        onChange={(e) => {
+                          setWandPreset('custom');
+                          setTolerance(Number(e.target.value));
+                        }}
+                        style={{ width: '100%', accentColor: '#7C3AED' }}
+                      />
                     </div>
                   </div>
                 )}
@@ -1148,7 +1718,7 @@ export default function PhotoRedesignStudio({ onToast }) {
               ) : (
                 <div>
                   <div style={{ fontSize: 11.5, fontWeight: 800, color: '#4C1D95', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 8 }}>
-                    Zemin Kaplama Dokusu (Zemine Tıkla, Cetvelle Seç veya Fırçala)
+                    Perspektifli Zemin Kaplama (Zemine Tıkla veya Köşe Seç)
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {PHOTO_FLOOR_TEXTURES.map((ft) => (
@@ -1322,7 +1892,7 @@ export default function PhotoRedesignStudio({ onToast }) {
               <FileCheck2 size={14} /> Bu Tasarım İçin Ustadan Teklif Al
             </button>
             <div style={{ fontSize: 11.5, color: '#5B4B75', display: 'flex', alignItems: 'center', gap: 5 }}>
-              <ShieldCheck size={13} color="#6D28D9" /> Kenar korumalı boya, düz hat cetveli ve 2x AI/HD netleştirme.
+              <ShieldCheck size={13} color="#6D28D9" /> Kestirme algılama, mavi boyacı bandı, tablo/saat kalkanı ve 2x AI/HD netleştirme.
             </div>
           </div>
         </div>

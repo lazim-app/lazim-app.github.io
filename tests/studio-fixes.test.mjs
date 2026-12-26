@@ -5,6 +5,9 @@ import path from 'node:path';
 import { clampItemToRoom, getRotatedHalfExtents } from '../src/components/studio/studioBounds.js';
 import {
   computeEdgeMap,
+  analyzeArchitecturalPhoto,
+  rasterizeBarrierMasks,
+  clearRectPaint,
   smartEdgeFloodFill,
   paintSmartBrush,
   fillPolygonMask,
@@ -141,5 +144,152 @@ test('Photo Redesign ultra craftsmanship & 2x AI/HD enhancement engine works acc
   const photoUi = read('src/components/studio/PhotoRedesignStudio.jsx');
   assert.match(photoUi, /AI Netleştir &amp; İndir/, 'Expected AI Enhance & Download button');
   assert.match(photoUi, /Kenar Koruması/, 'Expected edge protection toggle');
-  assert.match(photoUi, /Cetvel/, 'Expected polygon straight-edge ruler tool');
+  assert.match(photoUi, /Boyacı Bandı \(Cetvel\)/, 'Expected real drag-and-drop Boyacı Bandı (Cetvel) tool');
+  assert.match(photoUi, /Tablo \/ Saat Koru/, 'Expected dedicated Tablo / Saat Koru shield tool');
+});
+
+test('Architectural Photo Engine: stops at faint ceiling kestirme, baseboard, wall Tablo & Clock (even with 1px pinhole), and obeys Boyacı Bandı + Shield', () => {
+  const w = 160;
+  const h = 140;
+  const orig = new Uint8ClampedArray(w * h * 4);
+  const setPx = (x, y, r, g, b) => {
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    const i = (y * w + x) * 4;
+    orig[i] = r; orig[i + 1] = g; orig[i + 2] = b; orig[i + 3] = 255;
+  };
+
+  // 1. White ceiling (y: 0..21) -> RGB(247, 246, 243)
+  // 2. Shaded cream wall (y: 22..97) -> smooth 34-unit window shading left->right (232 -> 198), only ~14-unit step at ceiling kestirme!
+  // 3. White baseboard süpürgelik (y: 98..103) -> RGB(246, 244, 239)
+  // 4. Warm wood floor with horizontal plank seams (y: 104..139) -> RGB(194, 156, 112) + darker 1px plank seams at y=115, 127
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (y <= 21) {
+        setPx(x, y, 247, 246, 243);
+      } else if (y <= 97) {
+        const shade = Math.round((x / (w - 1)) * 34); // 0..34 smooth gradient across wall!
+        setPx(x, y, 233 - shade, 229 - shade, 222 - shade);
+      } else if (y <= 103) {
+        setPx(x, y, 246, 244, 239);
+      } else {
+        const isSeam = y === 115 || y === 127;
+        setPx(x, y, isSeam ? 158 : 194, isSeam ? 122 : 156, isSeam ? 82 : 112);
+      }
+    }
+  }
+
+  // 5. Framed Tablo on wall (x: 34..64, y: 38..68) WITH a 1-pixel specular pinhole gap at (49, 38) & (49, 39)!
+  for (let y = 38; y <= 68; y++) {
+    for (let x = 34; x <= 64; x++) {
+      const onBorder = x <= 35 || x >= 63 || y <= 39 || y >= 67;
+      if (onBorder) setPx(x, y, 52, 54, 60);
+      else setPx(x, y, 250, 249, 246); // bright white mat inside painting!
+    }
+  }
+  // Create a 1px pinhole right through the top frame matching the exact wall color!
+  const wallAt49 = 233 - Math.round((49 / (w - 1)) * 34);
+  setPx(49, 38, wallAt49, wallAt49 - 4, wallAt49 - 11);
+  setPx(49, 39, wallAt49, wallAt49 - 4, wallAt49 - 11);
+
+  // 6. Round Wall Clock (center: 112, 54, r: 15) with thin rim + 1px pinhole + clock hands inside
+  const cx = 112;
+  const cy = 54;
+  for (let y = cy - 16; y <= cy + 16; y++) {
+    for (let x = cx - 16; x <= cx + 16; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d <= 15.4 && d >= 13.4) {
+        setPx(x, y, 92, 86, 78);
+      } else if (d < 13.4) {
+        setPx(x, y, 248, 247, 244);
+      }
+    }
+  }
+  // Clock hands inside dial
+  for (let k = 0; k < 10; k++) setPx(cx, cy - k, 40, 42, 48);
+  for (let k = 0; k < 8; k++) setPx(cx + k, cy, 40, 42, 48);
+  // 1px pinhole in clock rim at top (cx, cy - 14 & cy - 15)
+  const wallAtCx = 233 - Math.round((cx / (w - 1)) * 34);
+  setPx(cx, cy - 15, wallAtCx, wallAtCx - 4, wallAtCx - 11);
+  setPx(cx, cy - 14, wallAtCx, wallAtCx - 4, wallAtCx - 11);
+
+  const arch = analyzeArchitecturalPhoto(orig, w, h);
+
+  // A) Click wall in Sıkı Kestirme mode (tolerance: 18, edgeBarrier: 26)
+  const wallLayer = new Uint8ClampedArray(w * h * 4);
+  const wallPainted = smartEdgeFloodFill({
+    origData: orig,
+    layerData: wallLayer,
+    archAnalysis: arch,
+    surfaceMode: 'wall',
+    w,
+    h,
+    startX: 16,
+    startY: 55,
+    targetRgb: [137, 160, 131],
+    tolerance: 18,
+    edgeBarrier: 26,
+    featherPx: 1,
+  });
+
+  // Must paint across the 34-unit shaded wall (both left x=10 and far right x=148!)
+  assert.ok(wallPainted > 7000, `Expected full shaded wall coverage, got ${wallPainted}`);
+  assert.ok(wallLayer[(55 * w + 148) * 4 + 3] > 200, 'Must reach far-right shaded side of the same wall');
+
+  // ZERO bleed onto ceiling (y=10), floor (y=120), inside Tablo (50, 52), or inside Clock (112, 50)!
+  assert.equal(wallLayer[(10 * w + 50) * 4 + 3], 0, 'Must NOT bleed across ceiling kestirme');
+  assert.equal(wallLayer[(120 * w + 50) * 4 + 3], 0, 'Must NOT bleed across baseboard onto floor');
+  assert.equal(wallLayer[(52 * w + 50) * 4 + 3], 0, 'Must NOT paint inside Tablo even with 1px frame pinhole');
+  assert.equal(wallLayer[(50 * w + 116) * 4 + 3], 0, 'Must NOT paint inside Wall Clock even with 1px rim pinhole');
+
+  // B) Click floor in Zemin Kaplama mode: must cross plank seams (y=115, 127) and stop at baseboard (y<=103)
+  const floorLayer = new Uint8ClampedArray(w * h * 4);
+  smartEdgeFloodFill({
+    origData: orig,
+    layerData: floorLayer,
+    archAnalysis: arch,
+    surfaceMode: 'floor',
+    w,
+    h,
+    startX: 80,
+    startY: 110,
+    targetRgb: [200, 160, 112],
+    tolerance: 18,
+    edgeBarrier: 26,
+    featherPx: 1,
+  });
+  assert.ok(floorLayer[(133 * w + 80) * 4 + 3] > 200, 'Floor mode must jump across thin wood plank seams');
+  assert.equal(floorLayer[(85 * w + 80) * 4 + 3], 0, 'Floor mode must NOT climb past baseboard onto wall');
+
+  // C) Boyacı Bandı (tapeMask) & Tablo/Saat Koru (shieldMask) on a ZERO-contrast uniform white canvas
+  const flatWhite = new Uint8ClampedArray(60 * 60 * 4).fill(245);
+  const { tapeMask, shieldMask } = rasterizeBarrierMasks(
+    60,
+    60,
+    [{ x1: 0, y1: 20, x2: 59, y2: 20 }], // horizontal Boyacı Bandı across y=20
+    [{ x1: 22, y1: 30, x2: 38, y2: 46 }] // protected Tablo/Saat box in middle of wall
+  );
+  const tapedLayer = new Uint8ClampedArray(60 * 60 * 4);
+  smartEdgeFloodFill({
+    origData: flatWhite,
+    layerData: tapedLayer,
+    tapeMask,
+    shieldMask,
+    surfaceMode: 'wall',
+    w: 60,
+    h: 60,
+    startX: 10,
+    startY: 35,
+    targetRgb: [120, 60, 220],
+    tolerance: 24,
+    edgeBarrier: 34,
+  });
+  assert.ok(tapedLayer[(35 * 60 + 10) * 4 + 3] > 200, 'Area below Boyacı Bandı must be painted');
+  assert.equal(tapedLayer[(10 * 60 + 10) * 4 + 3], 0, 'Boyacı Bandı must block 100% of paint even with zero image contrast');
+  assert.equal(tapedLayer[(38 * 60 + 30) * 4 + 3], 0, 'Tablo/Saat Koru shield must stay 100% unpainted');
+
+  // Pre-existing paint inside a newly drawn shield must be erased by clearRectPaint
+  tapedLayer[(38 * 60 + 30) * 4 + 3] = 255;
+  const cleared = clearRectPaint(tapedLayer, 60, 60, { x1: 22, y1: 30, x2: 38, y2: 46 });
+  assert.ok(cleared > 0);
+  assert.equal(tapedLayer[(38 * 60 + 30) * 4 + 3], 0);
 });

@@ -24,77 +24,147 @@ export const PHOTO_DECOR_CATALOG = [
 const PATTERN_CACHE = new Map();
 
 export function getFloorTextureImageData(finishId, width, height) {
-  const key = `${finishId}:${width}x${height}`;
+  const key = `persp2:${finishId}:${width}x${height}`;
   if (PATTERN_CACHE.has(key)) return PATTERN_CACHE.get(key);
   const c = document.createElement('canvas');
   c.width = width;
   c.height = height;
   const ctx = c.getContext('2d');
 
+  // Kamera perspektifi kaçış noktası (odanın orta-arka ufuk çizgisi)
+  const vpX = width * 0.5;
+  const vpY = height * 0.28;
+
+  // Perspektif derinlik satır Y koordinatlarını üret (arkada sık, önde geniş)
+  const buildPerspRows = (minStep, maxStep) => {
+    const rows = [0];
+    let y = 0;
+    while (y < height) {
+      const depthT = Math.max(0, Math.min(1, (y - vpY) / Math.max(1, height - vpY)));
+      const dy = minStep + (maxStep - minStep) * (depthT * depthT);
+      y += Math.max(3, dy);
+      rows.push(Math.min(height, y));
+    }
+    return rows;
+  };
+
   if (finishId === 'oak' || finishId === 'walnut') {
     const isWalnut = finishId === 'walnut';
-    ctx.fillStyle = isWalnut ? '#6E4B32' : '#C8A070';
+    const baseGrad = ctx.createLinearGradient(0, Math.max(0, vpY), 0, height);
+    baseGrad.addColorStop(0, isWalnut ? '#63422B' : '#BEA07A');
+    baseGrad.addColorStop(1, isWalnut ? '#744F35' : '#CEAA7D');
+    ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, width, height);
+
     const tones = isWalnut
       ? ['#6A472E', '#7A5438', '#5E3E27', '#835C3F', '#724D32']
       : ['#CFA879', '#C39A69', '#D6B388', '#BC9261', '#C9A172'];
-    const pw = Math.max(48, Math.round(width / 12));
-    const ph = Math.max(14, Math.round(height / 34));
-    for (let y = 0; y < height; y += ph) {
-      const off = ((Math.floor(y / ph)) % 2) * Math.floor(pw / 2);
-      for (let x = -pw; x < width + pw; x += pw) {
-        ctx.fillStyle = tones[Math.abs((x * 13 + y * 7) | 0) % tones.length];
-        ctx.fillRect(x + off, y, pw - 1.5, ph - 1.2);
-        ctx.fillStyle = 'rgba(35,18,8,0.08)';
-        ctx.fillRect(x + off, y + ph * 0.35, pw - 2, 1.2);
+
+    // Perspektifli parke şeritleri: kaçış noktasına yakınsayan dikey derzler + derinlikli yatay sıralar
+    const rows = buildPerspRows(Math.max(4, height / 115), Math.max(18, height / 22));
+    const colsCount = 14;
+    for (let r = 0; r < rows.length - 1; r++) {
+      const y0 = rows[r];
+      const y1 = rows[r + 1];
+      const stagger = (r % 2) * 0.5;
+      const t0 = Math.max(0.18, (y0 - vpY * 0.45) / Math.max(1, height - vpY * 0.45));
+      const t1 = Math.max(0.2, (y1 - vpY * 0.45) / Math.max(1, height - vpY * 0.45));
+
+      for (let col = -colsCount; col <= colsCount; col++) {
+        const uL = ((col + stagger) / (colsCount * 0.52));
+        const uR = ((col + 1 + stagger) / (colsCount * 0.52));
+        const x0L = vpX + uL * (width * 0.85) * t0;
+        const x0R = vpX + uR * (width * 0.85) * t0;
+        const x1R = vpX + uR * (width * 0.85) * t1;
+        const x1L = vpX + uL * (width * 0.85) * t1;
+        if (Math.max(x0R, x1R) < -10 || Math.min(x0L, x1L) > width + 10) continue;
+
+        ctx.fillStyle = tones[Math.abs((col * 13 + r * 7) | 0) % tones.length];
+        ctx.beginPath();
+        ctx.moveTo(x0L, y0);
+        ctx.lineTo(x0R, y0);
+        ctx.lineTo(x1R, y1);
+        ctx.lineTo(x1L, y1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = isWalnut ? 'rgba(28,14,6,0.22)' : 'rgba(55,32,12,0.16)';
+        ctx.lineWidth = Math.max(0.7, 1.3 * t1);
+        ctx.stroke();
       }
     }
   } else if (finishId === 'marble') {
-    ctx.fillStyle = '#F2F0EB';
+    const mGrad = ctx.createLinearGradient(0, Math.max(0, vpY), 0, height);
+    mGrad.addColorStop(0, '#EAE7E0');
+    mGrad.addColorStop(1, '#F5F3EE');
+    ctx.fillStyle = mGrad;
     ctx.fillRect(0, 0, width, height);
-    for (let i = 0; i < 26; i++) {
-      ctx.strokeStyle = i % 3 === 0 ? 'rgba(181,152,115,0.18)' : 'rgba(115,120,128,0.16)';
-      ctx.lineWidth = 1.2 + (i % 3);
+
+    for (let i = 0; i < 28; i++) {
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(176,148,112,0.17)' : 'rgba(110,116,126,0.15)';
+      ctx.lineWidth = 1.0 + (i % 2) * 0.9;
       ctx.beginPath();
-      let x = (i * 73) % width;
+      let x = (i * 79) % width;
       let y = 0;
       ctx.moveTo(x, y);
       for (let s = 0; s < 10; s++) {
-        x += ((s * 41 + i * 23) % 110) - 52;
+        x += ((s * 41 + i * 23) % 110) - 50;
         y += height / 9;
         ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
-    const tile = Math.max(96, Math.round(width / 6));
-    ctx.strokeStyle = 'rgba(175,170,162,0.34)';
-    ctx.lineWidth = 1.5;
-    for (let x = 0; x < width; x += tile) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
-    for (let y = 0; y < height; y += tile) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+
+    // Perspektif büyük boy mermer karolar
+    const rows = buildPerspRows(Math.max(10, height / 52), Math.max(46, height / 7.5));
+    ctx.strokeStyle = 'rgba(155,150,142,0.34)';
+    ctx.lineWidth = 1.2;
+    for (const ry of rows) {
+      ctx.beginPath(); ctx.moveTo(0, ry); ctx.lineTo(width, ry); ctx.stroke();
+    }
+    for (let col = -7; col <= 7; col++) {
+      const bx = vpX + (col / 3.4) * width * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(vpX + (bx - vpX) * 0.16, 0);
+      ctx.lineTo(bx, height);
+      ctx.stroke();
+    }
   } else if (finishId === 'terrazzo') {
     ctx.fillStyle = '#E4DDD2';
     ctx.fillRect(0, 0, width, height);
     const chips = ['#B5854E', '#7A7E8C', '#C68B73', '#495057', '#FAF8F5', '#89A083'];
-    for (let i = 0; i < 700; i++) {
+    for (let i = 0; i < 820; i++) {
       ctx.fillStyle = chips[i % chips.length];
       const cx = (i * 97) % width;
       const cy = (i * 151) % height;
-      const r = 2 + (i % 6);
+      const perspScale = 0.45 + 0.85 * (cy / Math.max(1, height));
+      const r = (1.8 + (i % 5)) * perspScale;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + r, cy + r * 0.4);
-      ctx.lineTo(cx + r * 0.3, cy + r * 1.2);
+      ctx.lineTo(cx + r, cy + r * 0.32);
+      ctx.lineTo(cx + r * 0.3, cy + r * 0.82);
       ctx.closePath();
       ctx.fill();
     }
   } else {
-    ctx.fillStyle = '#CFCAC2';
+    const cGrad = ctx.createLinearGradient(0, Math.max(0, vpY), 0, height);
+    cGrad.addColorStop(0, '#C5C0B8');
+    cGrad.addColorStop(1, '#D4CFC7');
+    ctx.fillStyle = cGrad;
     ctx.fillRect(0, 0, width, height);
-    const tile = Math.max(76, Math.round(width / 8));
-    ctx.strokeStyle = 'rgba(85,82,78,0.28)';
-    ctx.lineWidth = 2;
-    for (let x = 0; x < width; x += tile) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
-    for (let y = 0; y < height; y += tile) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+    const rows = buildPerspRows(Math.max(8, height / 62), Math.max(38, height / 9));
+    ctx.strokeStyle = 'rgba(82,78,74,0.28)';
+    ctx.lineWidth = 1.4;
+    for (const ry of rows) {
+      ctx.beginPath(); ctx.moveTo(0, ry); ctx.lineTo(width, ry); ctx.stroke();
+    }
+    for (let col = -8; col <= 8; col++) {
+      const bx = vpX + (col / 4.0) * width * 0.74;
+      ctx.beginPath();
+      ctx.moveTo(vpX + (bx - vpX) * 0.16, 0);
+      ctx.lineTo(bx, height);
+      ctx.stroke();
+    }
   }
 
   const data = ctx.getImageData(0, 0, width, height).data;
