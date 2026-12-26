@@ -11,7 +11,7 @@ import {
   Search, Plus, RotateCw, Copy, Trash2, Undo2, Camera, ShoppingCart,
   Sun, Sunrise, Sunset, Moon, Box, Grid, RefreshCw, FileCheck2, Power, DoorOpen,
   Lightbulb, Tv, Blinds, X, Palette, ChevronDown, ChevronRight,
-  Save, FolderOpen, ListChecks, Move3d, Sparkles, HelpCircle, Columns2,
+  Save, FolderOpen, Move3d, Sparkles, HelpCircle, Columns2, SlidersHorizontal, Cloud,
 } from 'lucide-react';
 import {
   STUDIO_CATEGORIES, MODEL_CATALOG, RAL_SWATCHES, WALL_FINISHES,
@@ -21,6 +21,7 @@ import {
   buildArchitecturalRoom, updateRoomCutaway, buildFurnitureMesh, applyItemInteractiveState,
   stepStudioAnimations, tryUpgradeWithRealGlb, applyPbrColorAndSurface, createArchitecturalEnvScene,
 } from './studioPbrEngine';
+import { clampItemToRoom } from './studioBounds';
 import { RAL_CLASSIC_213, searchRalColors, computeHexLrv, isLuminousRal } from '../../data/ralPalette';
 import RalPaletteModal from './RalPaletteModal';
 import { addToCart } from '../../services/marketService';
@@ -234,14 +235,19 @@ function makePresetItems(presetName) {
   const p = ROOM_PRESETS[presetName] || ROOM_PRESETS.Salon;
   return (p.items || []).map((it) => {
     const meta = MODEL_CATALOG.find(m => m.type === it.type) || MODEL_CATALOG[0];
+    const clamped = clampItemToRoom(
+      { type: it.type, x: it.x, z: it.z, rot: it.rot || 0, scale: 1 },
+      meta,
+      p
+    );
     return {
       id: nextId(),
       type: it.type,
       name: meta.name,
       price: meta.price,
-      x: it.x,
-      z: it.z,
-      rot: it.rot || 0,
+      x: clamped.x,
+      z: clamped.z,
+      rot: clamped.rot,
       scale: 1,
       color: it.color || meta.defaultColor,
       fabricType: 'linen',
@@ -396,19 +402,45 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     };
   }, [guideStep, roomCfg.width, roomCfg.depth, sceneReadyTick]);
   const [mobileOrbit, setMobileOrbit] = useState(false);
-  const [savedDesigns, setSavedDesigns] = useState(() => readLocalDesigns());
+  const [savedDesigns, setSavedDesigns] = useState(() => readLocalDesigns(user));
+  const [designsLoading, setDesignsLoading] = useState(false);
   const [designsModalOpen, setDesignsModalOpen] = useState(false);
-  const [summaryModalOpen, setSummaryModalOpen] = useState(false);
-  const [summaryChecked, setSummaryChecked] = useState({});
+  const [openMenu, setOpenMenu] = useState(null); // null | 'light' | 'tools'
+  const toolbarRef = useRef(null);
   const [designTitle, setDesignTitle] = useState('');
   const [savePromptOpen, setSavePromptOpen] = useState(false);
   const [savingDesign, setSavingDesign] = useState(false);
 
-  useEffect(() => {
-    listSavedDesigns(user).then((res) => {
+  const refreshSavedDesigns = useCallback(async () => {
+    setDesignsLoading(true);
+    try {
+      const res = await listSavedDesigns(user);
       if (res?.data) setSavedDesigns(res.data);
-    }).catch(() => {});
+    } catch {} finally {
+      setDesignsLoading(false);
+    }
   }, [user]);
+
+  useEffect(() => {
+    setSavedDesigns(readLocalDesigns(user));
+    refreshSavedDesigns();
+  }, [user, refreshSavedDesigns]);
+
+  useEffect(() => {
+    if (!openMenu) return undefined;
+    const onDocDown = (e) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+    const onEsc = (e) => { if (e.key === 'Escape') setOpenMenu(null); };
+    document.addEventListener('pointerdown', onDocDown);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('pointerdown', onDocDown);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [openMenu]);
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -546,16 +578,15 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const meta = MODEL_CATALOG.find(m => m.type === type);
     if (!meta) return;
     const cfg = roomCfgRef.current;
-    const cx = Math.max(-cfg.width / 2 + 0.45, Math.min(cfg.width / 2 - 0.45, x));
-    const cz = Math.max(-cfg.depth / 2 + 0.45, Math.min(cfg.depth / 2 - 0.45, z));
+    const clamped = clampItemToRoom({ type: meta.type, x, z, rot: 0, scale: 1 }, meta, cfg);
     const newItem = {
       id: nextId(),
       type: meta.type,
       name: meta.name,
       price: meta.price,
-      x: +cx.toFixed(2),
-      z: +cz.toFixed(2),
-      rot: 0,
+      x: clamped.x,
+      z: clamped.z,
+      rot: clamped.rot,
       scale: 1,
       color: meta.defaultColor,
       fabricType: 'linen',
@@ -572,14 +603,26 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
   const updateSelected = useCallback((patch) => {
     const id = selectedIdRef.current;
     if (!id || String(id).startsWith('arch:')) return;
-    setItems(prev => prev.map(it => (it.id === id ? { ...it, ...patch } : it)));
+    const cfg = roomCfgRef.current;
+    setItems(prev => prev.map((it) => {
+      if (it.id !== id) return it;
+      const merged = { ...it, ...patch };
+      if ('x' in patch || 'z' in patch || 'rot' in patch || 'scale' in patch) {
+        const meta = MODEL_CATALOG.find((m) => m.type === merged.type);
+        const clamped = clampItemToRoom(merged, meta, cfg);
+        return { ...merged, x: clamped.x, z: clamped.z, rot: meta?.wallMount ? clamped.rot : merged.rot };
+      }
+      return merged;
+    }));
   }, []);
 
   const duplicateSelected = useCallback(() => {
     const it = itemsRef.current.find(x => x.id === selectedIdRef.current);
     if (!it) return;
     pushHistory(itemsRef.current);
-    const copy = { ...it, id: nextId(), x: +(it.x + 0.45).toFixed(2), z: +(it.z + 0.35).toFixed(2) };
+    const meta = MODEL_CATALOG.find((m) => m.type === it.type);
+    const clamped = clampItemToRoom({ ...it, x: it.x + 0.45, z: it.z + 0.35 }, meta, roomCfgRef.current);
+    const copy = { ...it, id: nextId(), x: clamped.x, z: clamped.z, rot: clamped.rot };
     setItems(prev => [...prev, copy]);
     selectTarget(copy.id);
   }, [pushHistory, selectTarget]);
@@ -932,16 +975,32 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
       const mesh = meshMapRef.current.get(dr.id);
       if (!pt || !mesh) return;
       const cfg = roomCfgRef.current;
-      // Kontrollü, dengeli taşıma hızı (0.76 hassasiyet + animasyon yumuşatma)
-      const dx = (pt.x - dr.startPtX) * 0.76;
-      const dz = (pt.z - dr.startPtZ) * 0.76;
-      const nx = Math.max(-cfg.width / 2 + 0.35, Math.min(cfg.width / 2 - 0.35, dr.startX + dx));
-      const nz = Math.max(-cfg.depth / 2 + 0.35, Math.min(cfg.depth / 2 - 0.35, dr.startZ + dz));
-      dr.targetX = nx;
-      dr.targetZ = nz;
+      const curItem = itemsRef.current.find((x) => x.id === dr.id);
+      const meta = curItem ? MODEL_CATALOG.find((m) => m.type === curItem.type) : null;
+      // Kontrollü, dengeli taşıma hızı + döndürülmüş gerçek mobilya ölçüsüne göre duvar çarpışma kilidi
+      const dx = (pt.x - dr.startPtX) * 0.82;
+      const dz = (pt.z - dr.startPtZ) * 0.82;
+      const clamped = clampItemToRoom(
+        {
+          type: curItem?.type,
+          x: dr.startX + dx,
+          z: dr.startZ + dz,
+          rot: curItem?.rot || 0,
+          scale: curItem?.scale || 1,
+        },
+        meta,
+        cfg
+      );
+      dr.targetX = clamped.x;
+      dr.targetZ = clamped.z;
+      dr.targetRot = clamped.rot;
       dr.moved = true;
-      dr.nx = +nx.toFixed(2);
-      dr.nz = +nz.toFixed(2);
+      dr.nx = clamped.x;
+      dr.nz = clamped.z;
+      dr.nrot = clamped.rot;
+      if (meta?.wallMount) {
+        mesh.rotation.y = clamped.rot;
+      }
     };
 
     const onPointerUp = () => {
@@ -960,9 +1019,14 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
         if (mesh) {
           mesh.position.x = dr.nx;
           mesh.position.z = dr.nz;
+          if (Number.isFinite(dr.nrot)) mesh.rotation.y = dr.nrot;
         }
         pushHistory(dr.snapshot);
-        setItems(prev => prev.map(it => (it.id === dr.id ? { ...it, x: dr.nx, z: dr.nz } : it)));
+        setItems(prev => prev.map((it) => (
+          it.id === dr.id
+            ? { ...it, x: dr.nx, z: dr.nz, rot: Number.isFinite(dr.nrot) ? dr.nrot : it.rot }
+            : it
+        )));
       }
       dragStateRef.current = null;
     };
@@ -1123,18 +1187,20 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     bumpRender(1500);
   }, [roomCfg, prevWall.hex, prevWall.label, prevFloor.hex, prevFloor.label, compareTarget, archState, lightMode, showGrid, bumpRender]);
 
-  // Keep furniture clamped inside walls when room dimensions shrink
+  // Keep furniture clamped inside walls & wall-mounted decor (tablo vb.) glued flush to walls on room resize
   useEffect(() => {
-    const maxX = Math.max(0.4, roomCfg.width / 2 - 0.35);
-    const maxZ = Math.max(0.4, roomCfg.depth / 2 - 0.35);
     setItems((prev) => {
       let changed = false;
       const next = prev.map((it) => {
-        const nx = Math.max(-maxX, Math.min(maxX, it.x));
-        const nz = Math.max(-maxZ, Math.min(maxZ, it.z));
-        if (nx !== it.x || nz !== it.z) {
+        const meta = MODEL_CATALOG.find((m) => m.type === it.type);
+        const clamped = clampItemToRoom(it, meta, roomCfg);
+        if (
+          Math.abs(clamped.x - it.x) > 0.002 ||
+          Math.abs(clamped.z - it.z) > 0.002 ||
+          (meta?.wallMount && Math.abs(clamped.rot - (it.rot || 0)) > 0.01)
+        ) {
           changed = true;
-          return { ...it, x: +nx.toFixed(2), z: +nz.toFixed(2) };
+          return { ...it, x: clamped.x, z: clamped.z, rot: meta?.wallMount ? clamped.rot : it.rot };
         }
         return it;
       });
@@ -1416,11 +1482,13 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     setSavingDesign(false);
     setSavePromptOpen(false);
     setDesignTitle('');
-    setSavedDesigns(res.list || readLocalDesigns());
+    setSavedDesigns(res.list || readLocalDesigns(user));
     if (res.error) {
       onToast?.(`Tasarım cihazına kaydedildi (bulut uyarısı: ${res.error})`, false);
+    } else if (res.synced) {
+      onToast?.(`"${title}" hesabına bulutla kaydedildi! Telefonundan da görebilirsin.`, false);
     } else {
-      onToast?.(`"${title}" kaydedildi! Tasarımlarım bölümünden tekrar açabilirsin.`, false);
+      onToast?.(`"${title}" bu cihaza kaydedildi. Tüm cihazlardan erişmek için hesabına giriş yap.`, false);
     }
   };
 
@@ -1441,36 +1509,6 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
     const res = await deleteStudioDesign(id, user);
     setSavedDesigns(res.list || []);
     onToast?.('Kayıtlı tasarım silindi.', false);
-  };
-
-  const openSummaryModal = () => {
-    const map = {};
-    items.forEach((it) => { map[it.id] = true; });
-    setSummaryChecked(map);
-    setSummaryModalOpen(true);
-  };
-
-  const addCheckedSummaryToCart = () => {
-    const chosen = items.filter((it) => summaryChecked[it.id] !== false);
-    if (!chosen.length) {
-      onToast?.('Lütfen sepete eklemek için en az bir ürün seç.', false);
-      return;
-    }
-    chosen.forEach((it) => {
-      const meta = MODEL_CATALOG.find(m => m.type === it.type);
-      addToCart({
-        id: `studio3d-${it.type}-${it.color}`,
-        name: it.name,
-        desc: `${roomName} · ${Math.round((meta?.size?.[0] || 1) * 100)}×${Math.round((meta?.size?.[2] || 0.5) * 100)} cm`,
-        price: it.price || 2500,
-        seller: 'LAZIM Tasarım Mağazası',
-        delivery: '3–5 İş Günü · Adrese Teslim',
-        emoji: meta?.emoji || '🛋️',
-      });
-    });
-    setSummaryModalOpen(false);
-    onToast?.(`${chosen.length} ürün LAZIM Market sepetine eklendi!`, true);
-    navigate('/market');
   };
 
   const sendToQuote = () => {
@@ -1629,71 +1667,154 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
 
       {/* ORTA PANEL: GENİŞ, AYDINLIK 3B / 2B ODA SAHNESİ */}
       <section className="lz-pro3d-center">
-        <div className={`lz-pro3d-toolbar ${guideStep === 2 ? 'lz-pro3d-guide-focus' : ''}`}>
-          <div className="lz-pro3d-tgroup">
-            <button type="button" className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')} title="360° 3B Görünüm">
-              <Box size={14} /> 3B
-            </button>
-            <button type="button" className={viewMode === '2d' ? 'on' : ''} onClick={() => setViewMode('2d')} title="Üstten 2B Plan">
-              <Grid size={14} /> 2B Plan
-            </button>
+        <div ref={toolbarRef} className={`lz-pro3d-toolbar lz-pro3d-toolbar-clean ${guideStep === 2 ? 'lz-pro3d-guide-focus' : ''}`}>
+          {/* 1. SOL GRUP: 3B/2B & TEK AÇILIR IŞIK SEÇİCİSİ */}
+          <div className="lz-pro3d-tbar-left">
+            <div className="lz-pro3d-tgroup">
+              <button type="button" className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')} title="360° 3B Görünüm">
+                <Box size={14} /> 3B
+              </button>
+              <button type="button" className={viewMode === '2d' ? 'on' : ''} onClick={() => setViewMode('2d')} title="Üstten 2B Plan">
+                <Grid size={14} /> 2B
+              </button>
+            </div>
+
+            <div className="lz-pro3d-drop-wrap">
+              <button
+                type="button"
+                className={`lz-pro3d-drop-btn ${openMenu === 'light' ? 'on' : ''}`}
+                aria-expanded={openMenu === 'light'}
+                aria-haspopup="menu"
+                onClick={() => setOpenMenu((m) => (m === 'light' ? null : 'light'))}
+                title="Gün ışığı ve akşam aydınlatma modunu seç"
+              >
+                {lightMode === 'morning' && <Sunrise size={14} />}
+                {lightMode === 'day' && <Sun size={14} />}
+                {lightMode === 'sunset' && <Sunset size={14} />}
+                {lightMode === 'night' && <Moon size={14} />}
+                <span>{LIGHT_MODES[lightMode]?.label || 'Öğle'}</span>
+                <ChevronDown size={13} />
+              </button>
+              {openMenu === 'light' && (
+                <div className="lz-pro3d-drop-menu" role="menu" aria-label="Işık Modları">
+                  {[
+                    { id: 'morning', label: 'Sabah', sub: 'Yumuşak doğal gün ışığı', Icon: Sunrise },
+                    { id: 'day', label: 'Öğle', sub: 'Net mimari stüdyo ışığı', Icon: Sun },
+                    { id: 'sunset', label: 'Altın Saat', sub: 'Sıcak gün batımı tonu', Icon: Sunset },
+                    { id: 'night', label: 'Akşam', sub: 'İç mekân lambaları & LED', Icon: Moon },
+                  ].map(({ id, label, sub, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={lightMode === id}
+                      className={`lz-pro3d-drop-item ${lightMode === id ? 'on' : ''}`}
+                      onClick={() => { setLightMode(id); setOpenMenu(null); }}
+                    >
+                      <Icon size={15} />
+                      <div>
+                        <strong>{label}</strong>
+                        <small>{sub}</small>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="lz-pro3d-tgroup">
-            <button type="button" className={lightMode === 'morning' ? 'on' : ''} onClick={() => setLightMode('morning')}>
-              <Sunrise size={14} /> Sabah
+          {/* 2. ORTA GRUP: HIZLI İŞLEMLER & ARAÇLAR MENÜSÜ */}
+          <div className="lz-pro3d-tbar-mid">
+            <button type="button" className="lz-pro3d-icon-btn" onClick={undo} disabled={!history.length} title="Son işlemi geri al (Ctrl+Z)">
+              <Undo2 size={14} /> <span>Geri Al</span>
             </button>
-            <button type="button" className={lightMode === 'day' ? 'on' : ''} onClick={() => setLightMode('day')}>
-              <Sun size={14} /> Öğle
+            <button type="button" className="lz-pro3d-icon-btn" onClick={() => resetCamera(viewMode)} title="Kamerayı başlangıç açısına döndür">
+              <RefreshCw size={14} /> <span>Sıfırla</span>
             </button>
-            <button type="button" className={lightMode === 'sunset' ? 'on' : ''} onClick={() => setLightMode('sunset')}>
-              <Sunset size={14} /> Altın Saat
-            </button>
-            <button type="button" className={lightMode === 'night' ? 'on' : ''} onClick={() => setLightMode('night')}>
-              <Moon size={14} /> Akşam
-            </button>
+
+            <div className="lz-pro3d-drop-wrap">
+              <button
+                type="button"
+                className={`lz-pro3d-drop-btn ${openMenu === 'tools' ? 'on' : ''}`}
+                aria-expanded={openMenu === 'tools'}
+                aria-haspopup="menu"
+                onClick={() => setOpenMenu((m) => (m === 'tools' ? null : 'tools'))}
+                title="Izgara, HD Işık, Render ve Rehber"
+              >
+                <SlidersHorizontal size={14} />
+                <span>Araçlar</span>
+                <ChevronDown size={13} />
+              </button>
+              {openMenu === 'tools' && (
+                <div className="lz-pro3d-drop-menu" role="menu" aria-label="Stüdyo Araçları">
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={showGrid}
+                    className={`lz-pro3d-drop-item ${showGrid ? 'on' : ''}`}
+                    onClick={() => { setShowGrid((v) => !v); setOpenMenu(null); }}
+                  >
+                    <Grid size={15} />
+                    <div>
+                      <strong>Ölçü Izgarası (50 cm)</strong>
+                      <small>{showGrid ? 'Açık — gizlemek için tıkla' : 'Zemin hizalama kılavuzu'}</small>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={highQuality}
+                    className={`lz-pro3d-drop-item ${highQuality ? 'on' : ''}`}
+                    onClick={() => { setHighQuality((v) => !v); bumpRender(1200); setOpenMenu(null); }}
+                  >
+                    <Sparkles size={15} />
+                    <div>
+                      <strong>{highQuality ? 'HD Işık (Açık)' : 'Akıcı Mod'}</strong>
+                      <small>Pencere yansıması &amp; yüksek keskinlik</small>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="lz-pro3d-drop-item"
+                    onClick={() => { setOpenMenu(null); downloadHdRender(); }}
+                  >
+                    <Camera size={15} />
+                    <div>
+                      <strong>HD PNG Render İndir</strong>
+                      <small>Temiz yüksek çözünürlüklü görüntü</small>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="lz-pro3d-drop-item"
+                    aria-label="Stüdyo Rehberi"
+                    onClick={() => { setOpenMenu(null); openGuide(); }}
+                  >
+                    <HelpCircle size={15} />
+                    <div>
+                      <strong>Kullanım Rehberi</strong>
+                      <small>4 adımlı hızlı stüdyo tanıtımı</small>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="lz-pro3d-tgroup">
-            <button type="button" onClick={undo} disabled={!history.length} title="Son işlemi geri al (Ctrl+Z)">
-              <Undo2 size={14} /> Geri Al
-            </button>
-            <button type="button" className={showGrid ? 'on' : ''} onClick={() => setShowGrid(v => !v)} title="Gerçek ölçek (50 cm) zemin ızgarası">
-              <Grid size={14} /> Izgara
-            </button>
-            <button type="button" onClick={() => resetCamera(viewMode)} title="Kamerayı başlangıç açısına döndür">
-              <RefreshCw size={14} /> Sıfırla
-            </button>
-            <button
-              type="button"
-              className={highQuality ? 'on' : ''}
-              onClick={() => { setHighQuality(v => !v); bumpRender(1200); }}
-              title="Masaüstü HDR bloom ve yüksek kalite ışıklandırma"
-            >
-              <Sparkles size={14} /> {highQuality ? 'HD Işık' : 'Akıcı'}
-            </button>
-            <button
-              type="button"
-              onClick={openGuide}
-              title="Stüdyo kullanım rehberini aç"
-              aria-label="Stüdyo Rehberi"
-            >
-              <HelpCircle size={14} /> Rehber
-            </button>
-          </div>
-
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <button type="button" className="lz-pro3d-pill" onClick={() => { setDesignTitle(`${roomName} Tasarımım`); setSavePromptOpen(true); }} title="Tasarımı kaydet">
+          {/* 3. SAĞ GRUP: YALNIZCA 3 NET ANA AKSİYON */}
+          <div className="lz-pro3d-tbar-right">
+            <button type="button" className="lz-pro3d-pill" onClick={() => { setDesignTitle(`${roomName} Tasarımım`); setSavePromptOpen(true); }} title="Tasarımı hesabına kaydet">
               <Save size={13} /> Kaydet
             </button>
-            <button type="button" className="lz-pro3d-pill" onClick={() => setDesignsModalOpen(true)} title="Kayıtlı tasarımlarım">
+            <button
+              type="button"
+              className="lz-pro3d-pill"
+              onClick={() => { setDesignsModalOpen(true); refreshSavedDesigns(); }}
+              title="Kayıtlı tasarımlarımı buluttan aç"
+            >
               <FolderOpen size={13} /> Tasarımlarım ({savedDesigns.length})
-            </button>
-            <button type="button" className="lz-pro3d-pill" onClick={downloadHdRender} title="Temiz PNG görüntü indir">
-              <Camera size={13} /> HD Render
-            </button>
-            <button type="button" className="lz-pro3d-pill ok" onClick={openSummaryModal} title="Odadaki ürün listesi & sepet özeti">
-              <ListChecks size={13} /> Alışveriş Listesi
             </button>
             <button type="button" className="lz-pro3d-pill gold" onClick={sendToQuote} title="Bu tasarımla ustalardan teklif iste">
               <FileCheck2 size={13} /> Teklif Al
@@ -2624,11 +2745,24 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 18 }}>Tasarımlarım ({savedDesigns.length})</h3>
-                <small style={{ color: '#6B6F7E' }}>Kaydettiğin 3B odaları tek tıkla geri yükleyip düzenlemeye devam et.</small>
+                <small style={{ color: '#6B6F7E' }}>
+                  {user && !user.isDemo
+                    ? 'Hesabına kayıtlı tasarımlar tüm telefon ve bilgisayarlarından eşitlenir.'
+                    : 'Tüm cihazlarından erişmek için hesabına giriş yap; şu an yalnızca bu cihazdaki kayıtlar gösteriliyor.'}
+                </small>
               </div>
-              <button type="button" className="btn btn-sm" onClick={() => setDesignsModalOpen(false)}><X size={15} /></button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button type="button" className="btn btn-sm" onClick={refreshSavedDesigns} disabled={designsLoading} title="Buluttan yenile">
+                  <RefreshCw size={14} />
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setDesignsModalOpen(false)}><X size={15} /></button>
+              </div>
             </div>
-            {savedDesigns.length === 0 ? (
+            {designsLoading && savedDesigns.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '28px 12px', color: '#6B6F7E', fontSize: 13.5 }}>
+                Kayıtlı tasarımlar hesabından yükleniyor…
+              </div>
+            ) : savedDesigns.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '28px 12px', color: '#6B6F7E', fontSize: 13.5 }}>
                 Henüz kayıtlı tasarımın yok. Üst çubuktaki <strong>Kaydet</strong> butonuyla ilk tasarımını sakla.
               </div>
@@ -2642,7 +2776,12 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
                       <div style={{ height: 100, display: 'grid', placeItems: 'center', background: '#ECE6DC', color: '#8D673D', fontSize: 12, fontWeight: 700 }}>{d.roomName}</div>
                     )}
                     <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-                      <strong style={{ fontSize: 13.5 }}>{d.title}</strong>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <strong style={{ fontSize: 13.5, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.title}</strong>
+                        <span className={`lz-pro3d-sync-pill ${d.synced ? 'ok' : ''}`} title={d.synced ? 'Hesabında buluta kaydedildi (PC & Mobil ortak)' : 'Yalnızca bu cihazda kayıtlı'}>
+                          <Cloud size={11} /> {d.synced ? 'Bulut' : 'Yerel'}
+                        </span>
+                      </div>
                       <small style={{ color: '#6B6F7E' }}>{d.roomName} · {(d.items || []).length} parça</small>
                       <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
                         <button type="button" className="lz-btn-gold" style={{ flex: 1, padding: '7px 10px', fontSize: 12 }} onClick={() => handleLoadDesign(d)}>Yükle</button>
@@ -2653,55 +2792,6 @@ export default function ProStudio3D({ initialRoom = 'Salon', onToast }) {
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* IKEA TARZI ALIŞVERİŞ LİSTESİ & SEPET ÖZETİ MODAL */}
-      {summaryModalOpen && (
-        <div className="modal-bg" onClick={() => setSummaryModalOpen(false)} style={{ zIndex: 120 }}>
-          <div className="modal" style={{ maxWidth: 620 }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 18 }}>Oda Alışveriş Listesi</h3>
-                <small style={{ color: '#6B6F7E' }}>{roomName} · {Math.round(roomCfg.width * 100)}×{Math.round(roomCfg.depth * 100)} cm ({areaM2} m²)</small>
-              </div>
-              <button type="button" className="btn btn-sm" onClick={() => setSummaryModalOpen(false)}><X size={15} /></button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '48dvh', overflowY: 'auto', marginBottom: 14 }}>
-              {items.map((it) => {
-                const meta = MODEL_CATALOG.find(m => m.type === it.type);
-                const checked = summaryChecked[it.id] !== false;
-                return (
-                  <label key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', borderRadius: 12, border: '1px solid #ECE6DC', background: checked ? '#FAF8F4' : '#FFFFFF', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => setSummaryChecked(prev => ({ ...prev, [it.id]: !checked }))}
-                    />
-                    <span style={{ fontSize: 20 }}>{meta?.emoji || '🛋️'}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong style={{ display: 'block', fontSize: 13.5 }}>{it.name}</strong>
-                      <small style={{ color: '#6B6F7E' }}>
-                        {Math.round((meta?.size?.[0] || 1) * 100)}×{Math.round((meta?.size?.[2] || 0.5) * 100)}×{Math.round((meta?.size?.[1] || 0.8) * 100)} cm
-                      </small>
-                    </div>
-                    <strong style={{ fontSize: 13.5, color: '#1B1D24', whiteSpace: 'nowrap' }}>{Number(it.price || 0).toLocaleString('tr-TR')} ₺</strong>
-                  </label>
-                );
-              })}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 10, borderTop: '1px solid #E6E0D6' }}>
-              <div>
-                <small style={{ color: '#6B6F7E', display: 'block' }}>Seçili Ürün Toplamı</small>
-                <strong style={{ fontSize: 19, color: '#1B1D24' }}>
-                  {items.filter(it => summaryChecked[it.id] !== false).reduce((s, it) => s + (Number(it.price) || 0), 0).toLocaleString('tr-TR')} ₺
-                </strong>
-              </div>
-              <button type="button" className="btn btn-ok" onClick={addCheckedSummaryToCart}>
-                <ShoppingCart size={15} /> Seçilenleri Sepete Ekle &amp; Mağazaya Git
-              </button>
-            </div>
           </div>
         </div>
       )}
